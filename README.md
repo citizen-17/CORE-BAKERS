@@ -1,0 +1,157 @@
+<p align="center"><img src="media/logo.png" width="128" alt="CORE BAKERS"></p>
+
+# CORE BAKERS
+
+Guild addon for World of Warcraft: Forever. It adds a tab to the Guild & Communities window with professions and recipes, alts and keys, and shows guild members on the world map. Made for the guild CORE BAKERS, but it works in any guild.
+
+*Deutsche Beschreibung weiter unten.*
+
+## Where to find it
+
+Open the Guild & Communities window and select your guild. The bread tab on the right, below Blizzard's tabs, opens the addon. `/baker` opens it directly.
+
+Click a column heading to sort by it. A second click reverses the order, a third one sorts online members first again. Each page keeps its sort order. Headings and highlights use the color of your guild tabard.
+
+Right-click a name to whisper that player in a small window. Right-click a recipe in the search to whisper its crafters, online ones first, with a request and the recipe link already filled in. You can edit the text before sending. Not in combat.
+
+## Professions
+
+- Crafting professions of your guild (Blacksmithing, Leatherworking, Tailoring, Alchemy, Engineering, Enchanting) with skill level and number of recipes.
+- Click a profession to collapse or expand it. It shows how many of its crafters are online.
+- Search by recipe or item name. Each match shows who can craft it, online members first, and how many of them are online ("3 of 12 online").
+- Your recipes are read when you open your profession window. New recipes are added automatically.
+- Members without the addon still show up if their guild note names their profession, e.g. "BS", "Engi" or "Ench".
+
+## Alts
+
+- Characters of the same WoW account are grouped into main and alts once each of them has been logged in with CORE BAKERS.
+- Pick your main under Options. Otherwise the highest level is the main, but never a character with the guild rank "Twink" or "Alt".
+- For members without the addon, a guild note with another member's first name (e.g. "Twink von Zanta") links the two, if that first name is unique in the guild.
+
+## Keys and attunements
+
+Upper Blackrock Spire (Seal of Ascension), Scholomance (Skeleton Key) and Onyxia (Drakefire Amulet), read from completed quests. Members without the addon count if their note says "UBRS Key".
+
+## World map
+
+Guild members with the addon are shown on the world map as dots in their class color with a ring in the guild color (green for CORE BAKERS). Positions are only shared while someone in the guild has a map open that shows you, and never in instances. Members of your own group or raid are already shown by the game, so they are left out. Sharing can be turned off.
+
+The button with your guild emblem on the left edge of the map, below the Blizzard and Questie buttons, shows or hides guild members. While they are hidden, no positions are requested. Use the mouse wheel over the button to change the dot size, or set it under Options.
+
+## Guild roster tooltip
+
+Hovering a member in the guild roster shows their professions, main or alts, and keys.
+
+## Sync
+
+Every member with CORE BAKERS stores the guild data and passes it on, so nobody has to be online at the same time. At login the addon asks for changes since your last logout, and up to three online members answer. New users get the full data once, spread over several logins if needed. Changes like a new recipe are sent right away.
+
+## Performance
+
+- Nothing runs every frame, and no timers run while idle.
+- Completely idle in battlegrounds, arenas, dungeons and raids: nothing is sent or received.
+- Data is only sent when something changes or someone asks for it, in compact messages (96 recipes fit into one), at most one message per second.
+- `/baker debug` shows the CPU time from Blizzard's addon profiler and the slowest operations. `/baker memory` measures memory on request; it counts all addons and causes a short hitch.
+
+## What is shared
+
+Only with your guild, over the hidden addon channel: your crafting professions and recipes, your keys, a random account token that links your alts, and your position while someone views a map that shows you. Alt linking and position sharing can be turned off under Options. When someone leaves the guild, their data is deleted and no longer passed on.
+
+## Commands
+
+- `/baker` - open the page in the guild window
+- `/baker professions` / `alts` / `keys` / `options` - open a page directly
+- `/baker map` - share your position on/off
+- `/baker sync` - sync now
+- `/baker debug` - diagnostics, ready to copy
+- `/baker memory` - measure memory (short hitch)
+- `/baker reset` - delete stored data of other members
+
+## Installation
+
+- CurseForge app: select your World of Warcraft: Forever installation and search for CORE BAKERS.
+- Manually: extract the `CoreBakers` folder into `World of Warcraft\_forever_\Interface\AddOns`. If you download the source code from GitHub, rename the extracted folder to `CoreBakers`.
+
+Requires World of Warcraft: Forever (interface 16001). English and German.
+
+## License
+
+GPL-3.0-or-later, see [LICENSE](LICENSE).
+
+---
+
+# CORE BAKERS (Deutsch)
+
+Gilden-Addon für World of Warcraft: Forever. Es fügt dem Fenster Gilde & Communitys einen Reiter mit Berufen und Rezepten, Twinks und Schlüsseln hinzu und zeigt Gildenmitglieder auf der Weltkarte. Gemacht für die Gilde CORE BAKERS, funktioniert aber in jeder Gilde.
+
+## Wo du es findest
+
+Öffne das Fenster Gilde & Communitys und wähle deine Gilde. Der Brot-Reiter rechts unter Blizzards Reitern öffnet das Addon. `/baker` öffnet es direkt.
+
+Ein Klick auf eine Spaltenüberschrift sortiert danach. Ein zweiter Klick dreht die Reihenfolge um, ein dritter zeigt wieder zuerst, wer online ist. Jede Seite merkt sich ihre Sortierung. Überschriften und Hervorhebungen haben die Farbe eures Gildenwappens.
+
+Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein Rechtsklick auf ein Rezept in der Suche flüstert seine Hersteller an, wer online ist zuerst, mit fertiger Anfrage und Rezept-Link. Den Text kannst du vor dem Senden ändern. Nicht im Kampf.
+
+## Berufe
+
+- Die Herstellberufe deiner Gilde (Schmiedekunst, Lederverarbeitung, Schneiderei, Alchemie, Ingenieurskunst, Verzauberkunst) mit Stufe und Anzahl der Rezepte.
+- Ein Klick auf einen Beruf klappt ihn ein oder aus. Er zeigt, wie viele seiner Hersteller online sind.
+- Suche nach Rezept- oder Gegenstandsnamen. Jeder Treffer zeigt, wer ihn herstellen kann, wer online ist zuerst, und wie viele davon online sind ("3 von 12 online").
+- Deine Rezepte werden gelesen, wenn du dein Berufsfenster öffnest. Neue Rezepte kommen automatisch dazu.
+- Mitglieder ohne Addon erscheinen trotzdem, wenn ihre Gildennotiz den Beruf nennt, z. B. "BS", "Ingi" oder "VZ".
+
+## Twinks
+
+- Charaktere desselben WoW-Accounts werden zu Main und Twinks zusammengefasst, sobald jeder einmal mit CORE BAKERS eingeloggt war.
+- Deinen Main wählst du unter Optionen. Sonst ist die höchste Stufe der Main, aber nie ein Charakter mit dem Gildenrang "Twink" oder "Alt".
+- Bei Mitgliedern ohne Addon verknüpft eine Gildennotiz mit dem Vornamen eines anderen Mitglieds (z. B. "Twink von Zanta") die beiden, wenn der Vorname in der Gilde nur einmal vorkommt.
+
+## Schlüssel und Einstimmungen
+
+Obere Schwarzfelsspitze (Siegel des Aufstiegs), Scholomance (Skelettschlüssel) und Onyxia (Drachenfeueramulett), erkannt an erledigten Quests. Mitglieder ohne Addon zählen, wenn in ihrer Notiz "UBRS Key" steht.
+
+## Weltkarte
+
+Gildenmitglieder mit dem Addon erscheinen auf der Weltkarte als Punkte in ihrer Klassenfarbe mit einem Ring in der Gildenfarbe (bei CORE BAKERS grün). Positionen werden nur geteilt, solange jemand aus der Gilde eine Karte offen hat, auf der du zu sehen bist, und nie in Instanzen. Mitglieder deiner Gruppe oder deines Schlachtzugs zeigt das Spiel schon selbst, die fallen weg. Das Teilen lässt sich abschalten.
+
+Der Knopf mit eurem Gildenwappen am linken Kartenrand, unter den Knöpfen von Blizzard und Questie, blendet die Gildenmitglieder ein oder aus. Solange sie ausgeblendet sind, werden keine Positionen angefragt. Mit dem Mausrad über dem Knopf änderst du die Größe der Punkte, das geht auch unter Optionen.
+
+## Tooltip der Gildenliste
+
+In der Gildenliste zeigt der Tooltip eines Mitglieds zusätzlich Berufe, Main oder Twinks und Schlüssel.
+
+## Abgleich
+
+Jedes Mitglied mit CORE BAKERS speichert die Gildendaten und gibt sie weiter, ihr müsst also nicht gleichzeitig online sein. Beim Einloggen fragt das Addon nach den Änderungen seit deinem letzten Logout, und bis zu drei Mitglieder, die online sind, antworten. Neue Nutzer bekommen einmal alle Daten, wenn nötig über mehrere Logins verteilt. Änderungen wie ein neues Rezept werden sofort gesendet.
+
+## Leistung
+
+- Nichts läuft in jedem Frame, im Leerlauf läuft kein Timer.
+- In Schlachtfeldern, Arenen, Dungeons und Schlachtzügen ruht das Addon ganz: Es wird nichts gesendet oder empfangen.
+- Gesendet wird nur, wenn sich etwas ändert oder jemand danach fragt, in kompakten Nachrichten (96 Rezepte passen in eine), höchstens eine pro Sekunde.
+- `/baker debug` zeigt die Rechenzeit aus Blizzards Addon-Profiler und die längsten Vorgänge. `/baker speicher` misst den Speicher auf Wunsch; das zählt alle Addons durch und ruckelt kurz.
+
+## Was geteilt wird
+
+Nur mit deiner Gilde, über den unsichtbaren Addon-Kanal: deine Herstellberufe und Rezepte, deine Schlüssel, eine zufällige Konto-Kennung, die deine Twinks verbindet, und deine Position, solange jemand eine Karte ansieht, auf der du zu sehen bist. Twinks verknüpfen und Position teilen lassen sich unter Optionen abschalten. Verlässt jemand die Gilde, werden seine Daten gelöscht und nicht mehr weitergegeben.
+
+## Befehle
+
+- `/baker` - Seite im Gildenfenster öffnen
+- `/baker berufe` / `twinks` / `schlüssel` / `optionen` - eine Seite direkt öffnen
+- `/baker karte` - eigene Position teilen an/aus
+- `/baker sync` - jetzt abgleichen
+- `/baker debug` - Diagnose zum Kopieren
+- `/baker speicher` - Speicher messen (kurzer Ruckler)
+- `/baker reset` - gespeicherte Daten anderer Mitglieder löschen
+
+## Installation
+
+- CurseForge-App: deine Installation von World of Warcraft: Forever wählen und nach CORE BAKERS suchen.
+- Von Hand: den Ordner `CoreBakers` nach `World of Warcraft\_forever_\Interface\AddOns` entpacken. Lädst du den Quellcode von GitHub, benenne den entpackten Ordner in `CoreBakers` um.
+
+Benötigt World of Warcraft: Forever (Interface 16001). Deutsch und Englisch.
+
+## Lizenz
+
+GPL-3.0-or-later, siehe [LICENSE](LICENSE).

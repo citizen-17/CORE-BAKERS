@@ -1,0 +1,107 @@
+# Changelog
+
+*Deutsche Fassung weiter unten.*
+
+## 0.3.1
+
+- Whisper from the lists: right-click a name, or a recipe in the search. For a recipe the message already holds a request with the recipe link, e.g. "Hi! Could you make [recipe] for me?", to a crafter who is online. The arrows switch to the next crafter. Not in combat.
+- The search box has an x to clear it.
+- Professions: members whose recipes have not been read yet show "recipes unknown", with a tooltip.
+- Members who leave the guild are deleted as soon as the complete guild roster no longer lists them, and their data is no longer passed on.
+- Fixed: an alt that started using CORE BAKERS after the other characters of that account was not linked for everyone. After the update every member sends their account tokens once more.
+- World map: no second dot for members of your group or raid. No position requests when all other addon users online are in your group.
+- Large guilds: the recipe search shows at most 100 matches, and the world map only moves the dots that moved.
+- World map: dot size from 50 to 300 %, under Options or with the mouse wheel over the map button.
+- Fixed: the page could stay hidden behind the member list.
+- Login or `/reload` inside an instance: the addon now stays idle until you leave. Before, it read your professions right away and sent two sync requests after you left.
+- `/baker sync` and the Sync now button say that nothing is sent in instances. Before, the request went out twice after you left.
+- Battlegrounds: when the game returns an empty guild roster, the last roster is kept.
+- `/baker debug` no longer measures memory. That took about 100 ms and showed up as a CORE BAKERS peak. Use `/baker memory` instead.
+
+## 0.3.0
+
+- The addon is now called CORE BAKERS everywhere, like the guild.
+- World map: guild members are shown as dots in their class color with a ring in the guild color instead of class icons.
+- Lists can be sorted by clicking a column heading. A second click reverses the order, a third one sorts online members first. Each page keeps its order.
+- Professions can be collapsed and expanded and show how many crafters are online.
+- Headings and highlights use the guild color.
+- World map: a button with the guild emblem on the left edge of the map shows or hides guild members. It lines up with the buttons of Questie, Books on Map and RareScanner. While hidden, no positions are requested.
+- Fixed: with the map open, the dots stood still for 15 to 20 seconds every 50 seconds.
+- World map in large guilds: only members on a map that someone is looking at send their position, and only when their dot moves. Traffic depends on the number of members on viewed maps, not on the size of the guild.
+- Sync in large guilds: helpers no longer resend data that someone else already sent.
+- The recipe index is built on the first search, so the Professions page opens faster.
+- `/baker debug` no longer forces a garbage collection, which caused a short hitch, and lists the slowest operations instead. Addon users are counted from all incoming messages, messages are counted by type, without the echo of your own.
+
+## 0.2.1
+
+- Sync in large guilds: new users ask for the complete data at each login until one full transfer has finished. After that only changes since the last logout are requested.
+- At most three members answer a sync request, the same ones on every client. Owners still answer for their own characters.
+- `/baker debug` shows the state of the initial sync and the memory in use.
+- Opening the page creates less garbage.
+
+## 0.2.0
+
+First public version.
+
+- CORE BAKERS tab in the Guild & Communities window with the pages Professions, Alts, Keys and Options. `/baker` opens it.
+- Professions: crafting professions with skill level and recipes, recipe search with crafters and "3 of 12 online". Gathering and secondary professions are not tracked.
+- Alts: grouped per WoW account, main selectable. Guild notes with a unique first name link members without the addon.
+- Keys: Upper Blackrock Spire, Scholomance and Onyxia.
+- World map: guild members with the addon as class icons while someone has the map open.
+- Guild roster tooltip with professions, alts and keys.
+- Idle in battlegrounds, arenas, dungeons and raids. Nothing runs every frame.
+- `/baker debug`: diagnostics window with memory use and CPU time.
+
+---
+
+# Changelog (Deutsch)
+
+## 0.3.1
+
+- Anflüstern aus den Listen: Rechtsklick auf einen Namen oder auf ein Rezept in der Suche. Bei einem Rezept steht schon eine Anfrage mit Rezept-Link drin, etwa "Hi! Kannst du mir [Rezept] machen?", an einen Hersteller, der online ist. Die Pfeile wechseln zum nächsten Hersteller. Nicht im Kampf.
+- Das Suchfeld hat ein x zum Leeren.
+- Berufe: Bei Mitgliedern, deren Rezepte noch nicht gelesen wurden, steht "Rezepte unbekannt", mit Tooltip.
+- Wer die Gilde verlässt, wird gelöscht, sobald die vollständige Gildenliste ihn nicht mehr enthält, und seine Daten werden nicht mehr weitergegeben.
+- Behoben: Ein Twink, auf dem CORE BAKERS erst nach den anderen Charakteren des Accounts lief, wurde nicht bei allen verknüpft. Nach dem Update schickt jedes Mitglied seine Konto-Kennungen einmal neu.
+- Weltkarte: kein zweiter Punkt mehr für Mitglieder deiner Gruppe oder deines Schlachtzugs. Keine Positionsanfragen, wenn alle anderen Addon-Nutzer, die online sind, in deiner Gruppe sind.
+- Große Gilden: Die Rezeptsuche zeigt höchstens 100 Treffer, und die Weltkarte verschiebt nur die Punkte, die sich bewegt haben.
+- Weltkarte: Größe der Punkte von 50 bis 300 %, unter Optionen oder mit dem Mausrad über dem Kartenknopf.
+- Behoben: Die Seite konnte hinter der Mitgliederliste verborgen bleiben.
+- Einloggen oder `/reload` in einer Instanz: Das Addon ruht jetzt, bis du sie verlässt. Bisher las es sofort deine Berufe und schickte nach dem Verlassen zwei Abgleich-Anfragen.
+- `/baker sync` und der Knopf "Jetzt abgleichen" sagen in Instanzen, dass nichts gesendet wird. Bisher ging die Anfrage nach dem Verlassen doppelt raus.
+- Schlachtfelder: Liefert das Spiel eine leere Gildenliste, bleibt die letzte erhalten.
+- `/baker debug` misst den Speicher nicht mehr. Das dauerte rund 100 ms und tauchte als Spitze von CORE BAKERS auf. Dafür gibt es `/baker speicher`.
+
+## 0.3.0
+
+- Das Addon heißt jetzt überall CORE BAKERS, wie die Gilde.
+- Weltkarte: Gildenmitglieder erscheinen als Punkte in ihrer Klassenfarbe mit einem Ring in der Gildenfarbe statt als Klassensymbole.
+- Listen lassen sich per Klick auf eine Spaltenüberschrift sortieren. Ein zweiter Klick dreht die Reihenfolge um, ein dritter zeigt wieder zuerst, wer online ist. Jede Seite merkt sich ihre Sortierung.
+- Berufe lassen sich ein- und ausklappen und zeigen, wie viele Hersteller online sind.
+- Überschriften und Hervorhebungen in der Gildenfarbe.
+- Weltkarte: Ein Knopf mit dem Gildenwappen am linken Kartenrand blendet Gildenmitglieder ein oder aus. Er reiht sich bei den Knöpfen von Questie, Books on Map und RareScanner ein. Ausgeblendet werden keine Positionen angefragt.
+- Behoben: Bei offener Karte standen die Punkte alle 50 Sekunden für 15 bis 20 Sekunden still.
+- Weltkarte in großen Gilden: Nur wer auf einer Karte steht, die gerade jemand ansieht, schickt seine Position, und nur wenn sich sein Punkt bewegt. Der Verkehr hängt von der Zahl der Mitglieder auf den angesehenen Karten ab, nicht von der Größe der Gilde.
+- Abgleich in großen Gilden: Helfer senden nichts mehr, was schon jemand anderes geschickt hat.
+- Das Rezeptverzeichnis wird erst bei der ersten Suche aufgebaut, die Seite Berufe öffnet dadurch schneller.
+- `/baker debug` erzwingt keine Speicherbereinigung mehr, die kurz ruckelte, und listet stattdessen die längsten Vorgänge. Addon-Nutzer werden an allen ankommenden Nachrichten erkannt, Nachrichten nach Art gezählt, ohne das Echo der eigenen.
+
+## 0.2.1
+
+- Abgleich in großen Gilden: Neue Nutzer fragen bei jedem Login nach allen Daten, bis eine Übertragung einmal vollständig war. Danach werden nur Änderungen seit dem letzten Logout abgefragt.
+- Höchstens drei Mitglieder beantworten eine Abgleich-Anfrage, auf jedem Client dieselben. Für ihre eigenen Charaktere antworten die Besitzer weiterhin selbst.
+- `/baker debug` zeigt den Stand des Erstabgleichs und den belegten Speicher.
+- Das Öffnen der Seite erzeugt weniger Speicherabfall.
+
+## 0.2.0
+
+Erste öffentliche Version.
+
+- Reiter CORE BAKERS im Fenster Gilde & Communitys mit den Seiten Berufe, Twinks, Schlüssel und Optionen. `/baker` öffnet ihn.
+- Berufe: Herstellberufe mit Stufe und Rezepten, Rezeptsuche mit Herstellern und "3 von 12 online". Sammel- und Nebenberufe werden nicht erfasst.
+- Twinks: pro WoW-Account zusammengefasst, Main wählbar. Gildennotizen mit einem eindeutigen Vornamen verknüpfen Mitglieder ohne Addon.
+- Schlüssel: Obere Schwarzfelsspitze, Scholomance und Onyxia.
+- Weltkarte: Gildenmitglieder mit dem Addon als Klassensymbole, solange jemand die Karte offen hat.
+- Tooltip der Gildenliste mit Berufen, Twinks und Schlüsseln.
+- Ruht in Schlachtfeldern, Arenen, Dungeons und Schlachtzügen. Nichts läuft in jedem Frame.
+- `/baker debug`: Diagnosefenster mit Speicher und Rechenzeit.

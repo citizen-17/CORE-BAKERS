@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: CORE BAKERS
+## IconTexture: 133968
+## Notes: Guild addon: professions and recipe search, alts, keys and guild members on the world map.
+## Notes-deDE: Gilden-Addon: Berufe und Rezeptsuche, Twinks, Schlüssel und Gildenmitglieder auf der Weltkarte.
+## Author: citizen-17
+## Version: 0.3.1
+## X-License: GPL-3.0-or-later
+## SavedVariables: CoreBakersDB
+
+Locale.lua
+Data.lua
+Codec.lua
+Store.lua
+Comm.lua
+Guild.lua
+Collect.lua
+Map.lua
+UI.lua
+Views.lua
+Test.lua
+Core.lua
