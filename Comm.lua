@@ -38,61 +38,36 @@ local stats = { sentN = 0, sentB = 0, recvN = 0, recvB = 0, drop = 0, sentT = {}
 M.stats = stats
 M.online = {} -- key -> last time this addon user was heard of
 
-local RES = Enum and Enum.SendAddonMessageResult
-local R_OK = RES and RES.Success or 0
-local R_THROTTLE, R_LOCK = {}, {}
-if RES then
-    for _, k in ipairs({ "AddonMessageThrottle", "ChannelThrottle" }) do
-        if RES[k] then R_THROTTLE[RES[k]] = true end
-    end
-    for _, k in ipairs({ "AddOnMessageLockdown", "AddonMessageLockdown" }) do
-        if RES[k] then R_LOCK[RES[k]] = true end
-    end
-else
-    R_THROTTLE[3], R_THROTTLE[8], R_LOCK[11] = true, true, true -- retail values
-end
+local RES = Enum.SendAddonMessageResult
+local R_THROTTLE = { [RES.AddonMessageThrottle] = true, [RES.ChannelThrottle] = true }
 local resName = {}
-if RES then
-    for k, v in pairs(RES) do resName[v] = k end
-end
+for k, v in pairs(RES) do resName[v] = k end
 local resCount = {}
-
-local function Flag(fn)
-    if type(fn) ~= "function" then return false end
-    local ok, r = pcall(function() return fn() == true end)
-    return ok and r or false
-end
 
 -- AreOutgoingAddonChatMessagesRestricted is always true on Forever, GUILD messages still work
 local function Restricted()
-    local ci = C_ChatInfo
-    if not ci then return true end
-    return Flag(ci.InChatMessagingLockdown)
+    return C_ChatInfo.InChatMessagingLockdown() == true
 end
-M.Restricted = Restricted
 
 local function ResText(res)
     return tostring(res) .. (resName[res] and (" " .. resName[res]) or "")
 end
 
 function M.Flags()
-    local ci = C_ChatInfo
     local last = M.lastResult
     local counts = {}
     for res, n in pairs(resCount) do counts[#counts + 1] = ResText(res) .. " x" .. n end
     table.sort(counts)
-    return Restricted(), ci and Flag(ci.AreOutgoingAddonChatMessagesRestricted) or false,
-        last == nil and "-" or ResText(last), #counts > 0 and table.concat(counts, ", ") or "-"
+    return Restricted(), last == nil and "-" or ResText(last), #counts > 0 and concat(counts, ", ") or "-"
 end
 
 -- Returns true when sent, "throttle" or "lock" to retry later, false when dropped
 local function SendRaw(msg)
     local ok, res = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD")
-    if not ok then res = "error" else res = C.Safe(res) end
-    if res == nil then res = "nil" end
+    if not ok then res = "error" end
     M.lastResult = res
     resCount[res] = (resCount[res] or 0) + 1
-    if res == "nil" or res == true or res == R_OK then
+    if res == RES.Success then
         stats.sentN = stats.sentN + 1
         stats.sentB = stats.sentB + #msg
         local kind = msg:sub(1, 1)
@@ -100,7 +75,7 @@ local function SendRaw(msg)
         return true
     end
     if R_THROTTLE[res] then return "throttle" end
-    if R_LOCK[res] or Restricted() then return "lock" end
+    if res == RES.AddOnMessageLockdown or Restricted() then return "lock" end
     return false
 end
 

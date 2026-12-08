@@ -53,7 +53,6 @@ function K.ScanMeta()
     if c.guild ~= ns.guild then
         c.guild = ns.guild
         c.mj = nil -- fresh M revision, see S.RevOf
-        return true
     end
 end
 
@@ -61,7 +60,7 @@ local profList, present = {}, {}
 
 function K.ScanProfs()
     local c = Me()
-    if not c or not (GetProfessions and GetProfessionInfo) then return end
+    if not c then return end
     local ok, a, b, d, e, f, g = pcall(GetProfessions)
     if not ok then return end
     profList[1], profList[2], profList[3], profList[4], profList[5], profList[6] = a, b, d, e, f, g
@@ -109,7 +108,6 @@ function K.ProfsLater()
 end
 
 local function Flag(fn)
-    if type(fn) ~= "function" then return false end
     local ok, r = pcall(fn)
     return ok and C.Safe(r) == true
 end
@@ -119,7 +117,6 @@ function K.ScanRecipes()
     local scan = { why = "ok" }
     K.lastScan = scan
     if not c then scan.why = L["noch kein Charakter"] return end
-    if not api or not api.GetBaseProfessionInfo then scan.why = L["keine Berufs-API"] return end
     if Flag(api.IsTradeSkillLinked) or Flag(api.IsTradeSkillGuild) or Flag(api.IsTradeSkillGuildMember) then
         scan.why = L["fremdes Berufsfenster"]
         return
@@ -140,16 +137,9 @@ function K.ScanRecipes()
     end
     scan.id, scan.parent, scan.line = id1, id2, line
     if not line then scan.why = L["Beruf passt zu keinem eigenen"] return end
-    local ids
-    for _, fname in ipairs({ "GetFilteredRecipeIDs", "GetAllRecipeIDs" }) do
-        local fn = api[fname]
-        if not ids and type(fn) == "function" then
-            local okR, r = pcall(fn)
-            if okR and type(r) == "table" then ids = r end
-        end
-    end
-    if not ids then scan.why = L["keine Rezeptliste"] return end
-    if #ids > 0 and ns.TradeListen then ns.TradeListen(false) end
+    local okR, ids = pcall(api.GetFilteredRecipeIDs)
+    if not okR or type(ids) ~= "table" then scan.why = L["keine Rezeptliste"] return end
+    if #ids > 0 then ns.TradeListen(false) end
     local p = c.prof[line]
     local added = 0
     -- Only add: the window's filters hide recipes, and learned ones never go away
@@ -179,13 +169,11 @@ function K.RecipeLearned(id)
     local c = Me()
     id = C.Safe(id)
     if not c or type(id) ~= "number" then return end
-    local api, line = C_TradeSkillUI, nil
-    if api and api.GetProfessionInfoByRecipeID then
-        local ok, info = pcall(api.GetProfessionInfoByRecipeID, id)
-        if ok and type(info) == "table" then
-            local a, b = C.Safe(info.professionID), C.Safe(info.parentProfessionID)
-            if a and c.prof[a] then line = a elseif b and c.prof[b] then line = b end
-        end
+    local line
+    local ok, info = pcall(C_TradeSkillUI.GetProfessionInfoByRecipeID, id)
+    if ok and type(info) == "table" then
+        local a, b = C.Safe(info.professionID), C.Safe(info.parentProfessionID)
+        if a and c.prof[a] then line = a elseif b and c.prof[b] then line = b end
     end
     if not line then
         if K.windowOpen then K.RecipesLater() end
@@ -200,8 +188,8 @@ end
 
 function K.ScanKeys()
     local c = Me()
-    local check = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
-    if not c or not check then return end
+    if not c then return end
+    local check = C_QuestLog.IsQuestFlaggedCompleted
     local mask = 0
     for _, k in ipairs(ns.KEY_LIST) do
         for _, q in ipairs(k.quests) do
@@ -232,20 +220,15 @@ function K.ReadTabard()
         info.worn = false
         return false
     end
-    local create = ItemLocation and ItemLocation.CreateFromEquipmentSlot
-    local current = C_Item and C_Item.GetCurrentItemTransmogInfo
-    if create and current then
-        local okL, loc = pcall(create, ItemLocation, TABARD_SLOT)
-        local okT, t = false, nil
-        if okL and loc then okT, t = pcall(current, loc) end
-        t = okT and C.Safe(t) or nil
-        if type(t) == "table" then info.look = C.Safe(t.appearanceID) end
-    end
-    local tc = C_TransmogCollection
-    if tc and type(info.look) == "number" and info.look > 0 then
-        local okH, hidden = pcall(tc.IsAppearanceHiddenVisual, info.look)
+    local okL, loc = pcall(ItemLocation.CreateFromEquipmentSlot, ItemLocation, TABARD_SLOT)
+    local okT, t = false, nil
+    if okL and loc then okT, t = pcall(C_Item.GetCurrentItemTransmogInfo, loc) end
+    t = okT and C.Safe(t) or nil
+    if type(t) == "table" then info.look = C.Safe(t.appearanceID) end
+    if type(info.look) == "number" and info.look > 0 then
+        local okH, hidden = pcall(C_TransmogCollection.IsAppearanceHiddenVisual, info.look)
         info.hidden = okH and C.Safe(hidden) == true
-        local okS, src = pcall(tc.GetSourceItemID, info.look)
+        local okS, src = pcall(C_TransmogCollection.GetSourceItemID, info.look)
         src = okS and C.Safe(src) or nil
         if type(src) == "number" and src > 0 then info.src = src end
     end

@@ -7,7 +7,7 @@ ns.C = C
 
 local byte, char, sub, floor = string.byte, string.char, string.sub, math.floor
 local concat = table.concat
-local isSecret = issecretvalue or function() return false end
+local isSecret = issecretvalue
 
 -- Numbers: 5 bits per char, the last char from FINAL, the others from MORE (no separators)
 local FINAL = "0123456789ABCDEFGHIJKLMNOPQRSTUV"
@@ -19,7 +19,6 @@ for i = 1, 32 do
     decV[byte(f)], decEnd[byte(f)] = i - 1, true
     decV[byte(m)] = i - 1
 end
-C.FINAL = FINAL
 
 local digits = {}
 
@@ -83,8 +82,7 @@ function C.InitRealm()
     wipe(realms)
     wipe(memo)
     memoN = 0
-    local a = GetNormalizedRealmName and GetNormalizedRealmName()
-    local b = GetRealmName and GetRealmName()
+    local a, b = GetNormalizedRealmName(), GetRealmName()
     if type(a) == "string" and a ~= "" then realms[a] = true end
     if type(b) == "string" and b ~= "" then
         realms[b] = true
@@ -144,7 +142,7 @@ function C.ClassColor(class)
     if not class then return "|cffb0b0b0" end
     local c = classColor[class]
     if c then return c end
-    local rc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    local rc = RAID_CLASS_COLORS[class]
     if rc then
         c = string.format("|cff%02x%02x%02x", floor(rc.r * 255 + 0.5), floor(rc.g * 255 + 0.5), floor(rc.b * 255 + 0.5))
     else

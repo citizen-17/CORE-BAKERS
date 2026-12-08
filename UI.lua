@@ -61,8 +61,8 @@ local function ShowTarget()
     local w = whisper
     local key = w.targets[w.index]
     -- The /w line must fit the 255 bytes of a chat line, links included
-    w.prefix = (SLASH_WHISPER1 or "/w") .. " " .. key .. " "
-    if w.edit.SetMaxBytes then w.edit:SetMaxBytes(255 - #w.prefix) end
+    w.prefix = SLASH_WHISPER1 .. " " .. key .. " "
+    w.edit:SetMaxBytes(255 - #w.prefix)
     local name = ns.G.ClassName(key)
     if not ns.G.Online(key) then name = name .. " |cff8c8c8c(" .. L["offline"] .. ")|r" end
     w.title:SetText(format(L["Flüstern an %s"], name))
@@ -108,11 +108,32 @@ local function SendPostClick(self)
     if sent then whisper:Hide() end
 end
 
+local SEND = "CoreBakersWhisperSend"
+
+-- Enter cannot click a secure button, a binding can: the second Enter sends
+local function EnterPressed(edit)
+    if InCombatLockdown() then return end
+    if not (edit:GetText() or ""):find("%S") then
+        HideWhisper()
+        return
+    end
+    edit:ClearFocus()
+    SetOverrideBindingClick(whisper, true, "ENTER", SEND)
+    SetOverrideBindingClick(whisper, true, "NUMPADENTER", SEND)
+    whisper.send:LockHighlight()
+end
+
+local function EnterOff()
+    if InCombatLockdown() then return end
+    ClearOverrideBindings(whisper)
+    whisper.send:UnlockHighlight()
+end
+
 local function BuildWhisper()
     local w = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     whisper = w
     w:SetSize(400, 96)
-    w:SetFrameStrata("DIALOG")
+    w:SetFrameStrata("FULLSCREEN_DIALOG") -- above a full screen world map
     w:SetToplevel(true)
     w:SetClampedToScreen(true)
     w:EnableMouse(true)
@@ -134,19 +155,20 @@ local function BuildWhisper()
     w.title:SetPoint("TOPLEFT", 12, -12)
     w.title:SetWidth(250)
     w.title:SetJustifyH("LEFT")
-    if w.title.SetWordWrap then w.title:SetWordWrap(false) end
+    w.title:SetWordWrap(false)
 
     local edit = CreateFrame("EditBox", nil, w, "InputBoxTemplate")
     edit:SetHeight(20)
     edit:SetPoint("TOPLEFT", 20, -40)
     edit:SetPoint("TOPRIGHT", -14, -40)
     edit:SetAutoFocus(false)
-    edit:SetScript("OnEditFocusGained", nil) -- keep the cursor at the end, nothing selected
-    edit:SetScript("OnEnterPressed", nil) -- Enter cannot click a secure button
+    edit:SetScript("OnEditFocusGained", EnterOff) -- also keeps the cursor at the end, nothing selected
+    edit:SetScript("OnEnterPressed", EnterPressed)
     edit:SetScript("OnEscapePressed", HideWhisper)
     w.edit = edit
 
-    local send = CreateFrame("Button", nil, w, "UIPanelButtonTemplate, SecureActionButtonTemplate")
+    local send = CreateFrame("Button", SEND, w, "UIPanelButtonTemplate, SecureActionButtonTemplate")
+    w.send = send
     send:SetSize(100, 22)
     send:SetPoint("BOTTOMRIGHT", -12, 10)
     send:SetText(L["Senden"])
@@ -161,9 +183,9 @@ local function BuildWhisper()
     w:SetScript("OnHide", function(self)
         self:UnregisterEvent("PLAYER_REGEN_DISABLED")
         if not InCombatLockdown() then send:SetAttribute("macrotext", nil) end
+        EnterOff()
     end)
     w:SetScript("OnEvent", HideWhisper)
-    if panel then panel:HookScript("OnHide", HideWhisper) end
 end
 
 -- keys: whom to whisper, online first; recipeID adds a request with its link
@@ -182,8 +204,7 @@ function U.Whisper(keys, recipeID, recipeName)
     ShowTarget()
     local text = ""
     if recipeID then
-        local get, ok, link = C_Spell and C_Spell.GetSpellLink, false, nil
-        if get then ok, link = pcall(get, recipeID) end
+        local ok, link = pcall(C_Spell.GetSpellLink, recipeID)
         link = ok and C.Safe(link) or nil
         text = format(L["Hi! Kannst du mir %s machen?"], link or recipeName or "?")
     end
@@ -227,7 +248,7 @@ local function NewRow(lst, i)
     for c = 1, MAXCOLS do
         local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         fs:SetJustifyH("LEFT")
-        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        fs:SetWordWrap(false)
         fs:SetHeight(ROW)
         row.cols[c] = fs
     end
@@ -273,7 +294,7 @@ local function NewList(parent)
     end
     bar:SetMinMaxValues(0, 0)
     bar:SetValueStep(1)
-    if bar.SetObeyStepOnDrag then bar:SetObeyStepOnDrag(true) end
+    bar:SetObeyStepOnDrag(true)
     lst.bar = bar
 
     function lst:Refresh()
@@ -375,11 +396,11 @@ local function NewHeaderButton(parent, c)
     b.col = c
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     b.text:SetAllPoints()
-    if b.text.SetWordWrap then b.text:SetWordWrap(false) end
+    b.text:SetWordWrap(false)
     b.arrow = b:CreateTexture(nil, "OVERLAY")
     b.arrow:SetTexture(SORT_ARROW)
     b.arrow:SetSize(9, 8)
-    if b.arrow.SetDesaturated then b.arrow:SetDesaturated(true) end -- so the guild color tint shows
+    b.arrow:SetDesaturated(true) -- so the guild color tint shows
     b.arrow:Hide()
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
@@ -455,7 +476,7 @@ local function Children(frame, slot)
 end
 
 local function Visible(c)
-    if c.IsForbidden and c:IsForbidden() then return false end
+    if c:IsForbidden() then return false end
     local ok, shown = pcall(c.IsShown, c)
     return ok and shown
 end
@@ -515,9 +536,7 @@ local function UpdateHint()
 end
 
 local function ClickSound()
-    if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then
-        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-    end
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 end
 
 local function ClearSearch()
@@ -631,7 +650,7 @@ local function BuildPanel()
     search:SetSize(150, 20)
     search:SetPoint("TOPRIGHT", -14, -9)
     search:SetAutoFocus(false)
-    if search.SetMaxLetters then search:SetMaxLetters(40) end
+    search:SetMaxLetters(40)
     search:SetTextInsets(0, 18, 0, 0)
     clear = CreateFrame("Button", nil, search)
     clear:SetSize(17, 17)
@@ -695,15 +714,13 @@ local function BuildPanel()
     footer:SetJustifyH("LEFT")
 
     panel:SetScript("OnShow", function() layoutView = nil end)
+    panel:HookScript("OnHide", HideWhisper)
 end
 
 local function ModeName()
-    local f = CF()
-    local mode = f and f.GetDisplayMode and f:GetDisplayMode()
-    if mode and type(COMMUNITIES_FRAME_DISPLAY_MODES) == "table" then
-        for name, t in pairs(COMMUNITIES_FRAME_DISPLAY_MODES) do
-            if t == mode then return name end
-        end
+    local mode = CF():GetDisplayMode()
+    for name, t in pairs(COMMUNITIES_FRAME_DISPLAY_MODES) do
+        if t == mode then return name end
     end
     return tostring(mode)
 end
@@ -712,7 +729,7 @@ local function SetBlizzardTabsUnchecked()
     local f = CF()
     for _, k in ipairs(TAB_ORDER) do
         local t = f[k]
-        if t and t.SetChecked then t:SetChecked(false) end
+        if t then t:SetChecked(false) end
     end
 end
 
@@ -747,10 +764,6 @@ function U.HidePanel(reason)
         if U.diag.at then U.diag.closedBy, U.diag.closedAfter = reason or "?", GetTime() - U.diag.at end
     end
     if tab then tab:SetChecked(false) end
-end
-
-function U.IsShown()
-    return panel ~= nil and panel:IsShown()
 end
 
 function U.State()
@@ -817,11 +830,10 @@ local function EntryEnter(entry)
 end
 
 local function HookEntries()
-    local mixin = CommunitiesMemberListEntryMixin
-    if not mixin or not mixin.OnEnter or U.entriesHooked then return end
+    if U.entriesHooked then return end
     U.entriesHooked = true
     -- The mixin covers new rows; existing rows have their own copy of OnEnter
-    hooksecurefunc(mixin, "OnEnter", EntryEnter)
+    hooksecurefunc(CommunitiesMemberListEntryMixin, "OnEnter", EntryEnter)
     local f = CF()
     local sb = f and f.MemberList and f.MemberList.ScrollBox
     if sb and sb.ForEachFrame then
@@ -835,16 +847,14 @@ function U.InitCommunities()
     local f = CF()
     if U.inited or not f then return end
     U.inited = true
-    local ok, t = pcall(CreateFrame, "CheckButton", "CoreBakersTab", f, "RightSideTabTemplate")
-    if not ok or not t then return end
-    tab = t
+    tab = CreateFrame("CheckButton", "CoreBakersTab", f, "RightSideTabTemplate")
     tab.tooltip = "CORE BAKERS"
-    if tab.Icon then tab.Icon:SetTexture(ns.ICON) end
+    tab.Icon:SetTexture(ns.ICON)
     tab:SetScript("OnClick", TabClick)
     tab:Hide()
     -- Hooks only: calling SetDisplayMode from addon code would taint the frame
-    if f.UpdateCommunitiesTabs then hooksecurefunc(f, "UpdateCommunitiesTabs", UpdateTab) end
-    if f.SetDisplayMode then hooksecurefunc(f, "SetDisplayMode", function() U.HidePanel("SetDisplayMode") end) end
+    hooksecurefunc(f, "UpdateCommunitiesTabs", UpdateTab)
+    hooksecurefunc(f, "SetDisplayMode", function() U.HidePanel("SetDisplayMode") end)
     f:HookScript("OnShow", function()
         ns.G.Request()
         UpdateTab()
@@ -859,15 +869,10 @@ function U.Open(view)
         ns.Print(L["Du bist in keiner Gilde."])
         return
     end
-    if not CF() then
-        local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
-        if load then pcall(load, "Blizzard_Communities") end
-    end
+    if not CF() then C_AddOns.LoadAddOn("Blizzard_Communities") end
     local f = CF()
     if not f then return end
-    if not f:IsShown() then
-        if ToggleCommunitiesFrame then ToggleCommunitiesFrame() else ShowUIPanel(f) end
-    end
+    if not f:IsShown() then ToggleCommunitiesFrame() end
     C_Timer.After(0, function()
         UpdateTab()
         if tab and tab:IsShown() then

@@ -7,7 +7,7 @@ local G = {}
 ns.G = G
 
 local sort, wipe, max, floor = table.sort, wipe, math.max, math.floor
-local GetSpellName = (C_Spell and C_Spell.GetSpellName) or function(id) return (GetSpellInfo(id)) end
+local GetSpellName = C_Spell.GetSpellName
 
 local roster, order = {}, {}
 local dirty, builtAt, stamp = true, 0, 0
@@ -39,7 +39,6 @@ end
 local function LoadTabard()
     if color or GetTime() - triedAt < 10 then return end
     triedAt = GetTime()
-    if not (C_GuildInfo and C_GuildInfo.GetGuildTabardInfo) then return end
     local ok, bg, emblem, style, file = pcall(ReadTabard)
     if not ok or not bg or not file then return end
     local top = math.max(bg[1], bg[2], bg[3])
@@ -82,7 +81,7 @@ function G.ResetColor()
 end
 
 function G.Request()
-    if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+    if IsInGuild() then pcall(C_GuildInfo.GuildRoster) end
 end
 
 local fresh = {}
@@ -97,8 +96,7 @@ function G.Rebuild()
     if IsInGuild() then
         local ok, total = pcall(GetNumGuildMembers)
         total = ok and C.Safe(total) or 0
-        local okO, officer = false, false
-        if C_GuildInfo and C_GuildInfo.CanViewOfficerNote then okO, officer = pcall(C_GuildInfo.CanViewOfficerNote) end
+        local okO, officer = pcall(C_GuildInfo.CanViewOfficerNote)
         officer = okO and C.Safe(officer) == true
         local myGuid = C.Safe(UnitGUID("player"))
         local found = 0
@@ -129,6 +127,7 @@ function G.Rebuild()
                 m.online = C.Safe(online) == true
                 m.rank = C.Safe(rankIndex)
                 guid = C.Safe(guid)
+                m.guid = guid
                 if guid and myGuid and guid == myGuid then G.selfKey = key end
             end
         end
@@ -187,8 +186,7 @@ function G.NoteInfo(m)
     if text == "" then return nil end
     local info = noteCache[text]
     if info == nil then
-        info = { keys = 0, words = {} }
-        local ubrs, keyword = false, false
+        info = { words = {} }
         for w in C.Words(text) do
             info.words[#info.words + 1] = w
             local line = ns.NOTE_PROF[w]
@@ -196,9 +194,7 @@ function G.NoteInfo(m)
                 info.profs = info.profs or {}
                 info.profs[line] = true
             end
-            if w == "ubrs" then ubrs = true elseif ns.NOTE_KEYWORD[w] then keyword = true end
         end
-        if ubrs and keyword then info.keys = 1 end -- bit 0: UBRS
         noteCache[text] = info
     end
     return info
@@ -423,13 +419,4 @@ function G.SearchRecipes(query, limit)
         end
     end
     return out, total
-end
-
-function G.KeysOf(key)
-    local mask = S.Keys(key)
-    if mask then return mask, false end
-    if S.opt.notes then
-        local info = G.NoteInfo(roster[key])
-        if info and info.keys > 0 then return info.keys, true end
-    end
 end

@@ -2,6 +2,17 @@
 
 *Deutsche Fassung weiter unten.*
 
+## 0.3.2
+
+- World map: at 100 % the dots are now as big as the game's group dots, at most 200 %. Smoother edges and a thin black ring inside, so they stand out from the game's group dots. The size is set back to 100 %.
+- World map: right-click a dot to whisper that member or invite them to your group, as with a name in chat.
+- World map: where dots overlap, the tooltip lists everyone there, and the right-click menu has an entry for each of them.
+- Whisper window: Enter twice sends, the first Enter leaves the text box. Enter in an empty box closes the window. The window also shows above a full screen map.
+- Fixed: on the world map, dots could be hidden under map icons such as flight points, also under icons of other addons.
+- World map: members in a city with its own map, such as Undercity, now also show on the zone map around it.
+- Options: "Read guild notes" is now off by default and is switched off once after the update. Turn it back on there if your guild still needs it.
+- Keys are no longer read from guild notes ("UBRS Key"), only from completed quests.
+
 ## 0.3.1
 
 - Whisper from the lists: right-click a name, or a recipe in the search. For a recipe the message already holds a request with the recipe link, e.g. "Hi! Could you make [recipe] for me?", to a crafter who is online. The arrows switch to the next crafter. Not in combat.
@@ -55,6 +66,17 @@ First public version.
 ---
 
 # Changelog (Deutsch)
+
+## 0.3.2
+
+- Weltkarte: Bei 100 % sind die Punkte jetzt so groß wie die Gruppenpunkte des Spiels, höchstens 200 %. Glattere Ränder und ein schmaler schwarzer Ring innen, damit sie sich von den Gruppenpunkten des Spiels abheben. Die Größe steht danach wieder auf 100 %.
+- Weltkarte: Mit Rechtsklick auf einen Punkt flüsterst du das Mitglied an oder lädst es in deine Gruppe ein, wie bei einem Namen im Chat.
+- Weltkarte: Liegen Punkte übereinander, zeigt der Tooltip alle Mitglieder dort, und im Rechtsklick-Menü hat jedes einen eigenen Eintrag.
+- Flüsterfenster: Zweimal Enter sendet, das erste Enter verlässt das Textfeld. Enter bei leerem Feld schließt das Fenster. Das Fenster erscheint auch über einer Vollbildkarte.
+- Behoben: Auf der Weltkarte konnten Punkte unter Kartensymbolen wie Flugpunkten verschwinden, auch unter Symbolen anderer Addons.
+- Weltkarte: Mitglieder in einer Stadt mit eigener Karte wie Unterstadt erscheinen jetzt auch auf der Zonenkarte drumherum.
+- Optionen: "Gildennotizen auswerten" ist jetzt standardmäßig aus und wird nach dem Update einmal ausgeschaltet. Wer es noch braucht, schaltet es dort wieder ein.
+- Schlüssel werden nicht mehr aus Gildennotizen gelesen ("UBRS Key"), nur noch aus erledigten Quests.
 
 ## 0.3.1
 

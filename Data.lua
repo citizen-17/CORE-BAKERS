@@ -4,8 +4,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-ns.VERSION = (meta and meta(ADDON, "Version")) or "0"
+ns.VERSION = C_AddOns.GetAddOnMetadata(ADDON, "Version")
 ns.PREFIX = "CoreBakers"
 ns.PROTO = 1
 ns.EPOCH = 1767225600 -- 2026-01-01 00:00 UTC
@@ -55,6 +54,3 @@ ns.NOTE_PROF = {
     leatherworker = 165,
     schneider = 197, schneiderei = 197, tailor = 197, tailoring = 197,
 }
-
--- A note with "ubrs" and one of these words means the UBRS key
-ns.NOTE_KEYWORD = { key = true, ["schlüssel"] = true, schluessel = true, siegel = true, seal = true }

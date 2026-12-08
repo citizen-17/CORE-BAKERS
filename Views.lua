@@ -23,6 +23,7 @@ end
 local function NameLevel(key)
     return Name(key) .. GRAY .. " (" .. tostring(Level(key)) .. ")|r"
 end
+V.NameLevel = NameLevel
 
 local function OnlineFirst(a, b)
     local oa, ob = ns.G.Online(a), ns.G.Online(b)
@@ -77,7 +78,6 @@ function V.MemberLines(key)
     elseif not profs and S.opt.notes then
         local info = G.NoteInfo(G.roster[key])
         if info and info.profs then
-            local parts = {}
             for line in pairs(info.profs) do parts[#parts + 1] = ns.ProfName(line) end
             sort(parts)
             out[#out + 1] = { format(L["laut Notiz: %s"], concat(parts, ", ")), 0.75, 0.75, 0.75, true }
@@ -96,16 +96,14 @@ function V.MemberLines(key)
         if g.note and not g.addon then text = text .. GRAY .. " " .. L["(laut Notiz)"] .. "|r" end
         out[#out + 1] = { text, 0.6, 0.8, 1, true }
     end
-    local mask, fromNote = G.KeysOf(key)
+    local mask = S.Keys(key)
     if mask and mask > 0 then
         local keys = {}
         for _, k in ipairs(ns.KEY_LIST) do
             if S.HasBit(mask, k.bit) then keys[#keys + 1] = k.short end
         end
         if #keys > 0 then
-            local text = format(L["Schlüssel: %s"], concat(keys, ", "))
-            if fromNote then text = text .. " " .. L["(laut Notiz)"] end
-            out[#out + 1] = { text, 0.4, 1, 0.4, true }
+            out[#out + 1] = { format(L["Schlüssel: %s"], concat(keys, ", ")), 0.4, 1, 0.4, true }
         end
     end
     return out
@@ -368,19 +366,15 @@ local function KeysTip(tt, d)
     RosterLine(tt, d.key)
     for _, k in ipairs(ns.KEY_LIST) do
         local has = S.HasBit(d.mask, k.bit)
-        local right = has and L["ja"] or (d.note and L["unbekannt"] or L["nein"])
-        tt:AddDoubleLine(k.name, right, 1, 1, 1, has and 0.3 or 0.6, has and 1 or 0.6, has and 0.3 or 0.6)
+        tt:AddDoubleLine(k.name, has and L["ja"] or L["nein"], 1, 1, 1, has and 0.3 or 0.6, has and 1 or 0.6, has and 0.3 or 0.6)
     end
-    if d.note then tt:AddLine(L["Nur aus der Gildennotiz gelesen."], 0.55, 0.55, 0.55, true) end
     WhisperHint(tt, not S.OwnInGuild(d.key))
 end
 
--- 2 = has it, 1 = unknown (note only), 0 = no
 local function KeyValue(r, col)
     if col == 1 then return r.key end
     local k = ns.KEY_LIST[col - 1]
-    if k and S.HasBit(r.mask, k.bit) then return 2 end
-    return (k and r.note) and 1 or 0
+    return (k and S.HasBit(r.mask, k.bit)) and 1 or 0
 end
 
 local function BuildKeys(q, col, desc)
@@ -389,9 +383,9 @@ local function BuildKeys(q, col, desc)
     local ql = q ~= "" and C.Lower(q) or nil
     local rows, counts = {}, {}
     for _, key in ipairs(order) do
-        local mask, fromNote = G.KeysOf(key)
+        local mask = S.Keys(key)
         if mask and (not ql or C.Lower(key):find(ql, 1, true)) then
-            local r = { key = key, mask = mask, note = fromNote, on = G.Online(key) and true or false, nm = key }
+            local r = { key = key, mask = mask, on = G.Online(key) and true or false, nm = key }
             r.sv = col and KeyValue(r, col) or 0
             rows[#rows + 1] = r
         end
@@ -403,9 +397,9 @@ local function BuildKeys(q, col, desc)
         for j, k in ipairs(ns.KEY_LIST) do
             local has = S.HasBit(r.mask, k.bit)
             if has then counts[j] = (counts[j] or 0) + 1 end
-            c[j + 1] = has and READY or (r.note and (GRAY .. "?|r") or (GRAY .. "-|r"))
+            c[j + 1] = has and READY or (GRAY .. "-|r")
         end
-        data[#data + 1] = { c = c, key = r.key, mask = r.mask, note = r.note, tip = KeysTip }
+        data[#data + 1] = { c = c, key = r.key, mask = r.mask, tip = KeysTip }
     end
     if #data == 0 then
         data[1] = { c = { GRAY .. (ql and L["Nichts gefunden."] or L["Noch keine Schlüssel bekannt."]) .. "|r" } }
@@ -510,7 +504,7 @@ function V.BuildOptions(frame)
         function() return S.opt.tooltip end,
         function(v) S.opt.tooltip = v end)
     y = AddCheck(frame, 4, y, L["Gildennotizen auswerten"],
-        L["Für Mitglieder ohne Addon: Herstellberufe (z. B. \"BS\", \"Ingi\", \"VZ\"), Twinks (Vorname des Mains in der Notiz) und \"UBRS Key\"."],
+        L["Für Mitglieder ohne Addon: Herstellberufe (z. B. \"BS\", \"Ingi\", \"VZ\") und Twinks (Vorname des Mains in der Notiz)."],
         function() return S.opt.notes end,
         function(v) S.opt.notes = v; ns.OnData() end)
 

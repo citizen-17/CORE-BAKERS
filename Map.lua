@@ -6,10 +6,12 @@ local C, S, L = ns.C, ns.S, ns.L
 local P = {}
 ns.Map = P
 
-local GetTime, random, floor, abs, max = GetTime, math.random, math.floor, math.abs, math.max
+local GetTime, random, floor, abs, max, min, sort = GetTime, math.random, math.floor, math.abs, math.max, math.min, table.sort
 
-local PIN = 15 -- pixels at 100 %
-local SCALE_MIN, SCALE_MAX, SCALE_STEP = 50, 300, 10 -- percent
+local PIN = 11.5 -- at 100 % as big as the game's group dots
+local PIN_LEVEL = 9500 -- above every map pin, the game's own stop at 9000
+local SCALE_MIN, SCALE_MAX, SCALE_STEP = 50, 200, 10 -- percent
+local LIST_MAX = 15 -- names in a tooltip, rows in a menu before it scrolls
 local STALE = 60
 local WATCH = 35
 local ASK_EVERY = 25
@@ -27,6 +29,27 @@ local viewTicker, askPending
 local pinOf, pinCount, pool, rects = {}, 0, {}, {}
 local dirty, refreshPending, fullPending = {}, nil, nil
 
+local function Continent(map)
+    local ok, cont = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(0.5, 0.5))
+    return ok and cont or nil
+end
+
+-- Where map "from" lies on map "to": from the map tree, else through world positions (cities such as Undercity)
+local function MapRect(from, to)
+    local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, from, to)
+    if ok and l and r and t and b and r ~= l and b ~= t then return { l, r, t, b } end
+    local okA, cont, a = pcall(C_Map.GetWorldPosFromMapPos, from, CreateVector2D(0, 0))
+    local okZ, _, z = pcall(C_Map.GetWorldPosFromMapPos, from, CreateVector2D(1, 1))
+    if not (okA and okZ and cont and a and z) or Continent(to) ~= cont then return false end
+    local okP, _, p = pcall(C_Map.GetMapPosFromWorldPos, cont, a, to)
+    local okQ, _, q = pcall(C_Map.GetMapPosFromWorldPos, cont, z, to)
+    if not (okP and okQ and p and q) then return false end
+    l, t = p:GetXY()
+    r, b = q:GetXY()
+    if r == l or b == t then return false end
+    return { l, r, t, b }
+end
+
 local function Project(e, mapID)
     if e.m == mapID then return e.x, e.y end
     local byMap = rects[e.m]
@@ -36,8 +59,7 @@ local function Project(e, mapID)
     end
     local r = byMap[mapID]
     if r == nil then
-        local ok, l, rt, t, b = pcall(C_Map.GetMapRectOnMap, e.m, mapID)
-        r = (ok and l and rt and t and b and rt ~= l and b ~= t) and { l, rt, t, b } or false
+        r = MapRect(e.m, mapID)
         byMap[mapID] = r
     end
     if r then
@@ -177,7 +199,7 @@ local function Touch(key)
     Schedule()
 end
 
-function P.Changed()
+local function Changed()
     fullPending = true
     Schedule()
 end
@@ -210,16 +232,16 @@ local inGroup, groupDirty = {}, true
 
 function P.GroupChanged()
     groupDirty = true
-    P.Changed()
+    Changed()
 end
 
 local function GroupKeys()
     if not groupDirty then return inGroup end
     groupDirty = false
     wipe(inGroup)
-    local n = C.Safe(GetNumGroupMembers and GetNumGroupMembers()) or 0
+    local n = C.Safe(GetNumGroupMembers()) or 0
     if type(n) ~= "number" or n <= 0 then return inGroup end
-    local raid = C.Safe(IsInRaid and IsInRaid())
+    local raid = C.Safe(IsInRaid())
     local prefix, count = raid and "raid" or "party", raid and n or n - 1 -- party units exclude the player
     for i = 1, count do
         local key = C.UnitKey(prefix .. i)
@@ -258,7 +280,7 @@ local function CanvasScale()
 end
 
 function P.PinScale()
-    local s = tonumber(S.opt.pinScale) or 100
+    local s = tonumber(S.opt.dotScale) or 100
     if s < SCALE_MIN then s = SCALE_MIN elseif s > SCALE_MAX then s = SCALE_MAX end
     return s, SCALE_MIN, SCALE_MAX, SCALE_STEP
 end
@@ -267,28 +289,97 @@ local function PinSize()
     return PIN * P.PinScale() / 100 / CanvasScale()
 end
 
+local near = {}
+
+-- Keys of the dots that overlap this one, itself included, by name
+local function Stack(p)
+    wipe(near)
+    local size = PinSize()
+    local lim = size * size
+    for key, q in pairs(pinOf) do
+        local dx, dy = q.px - p.px, q.py - p.py
+        if dx * dx + dy * dy < lim then near[#near + 1] = key end
+    end
+    sort(near)
+    return near
+end
+
 local function PinEnter(self)
-    local key = self.key
-    local m = ns.G.roster[key]
+    local keys = Stack(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(ns.G.ClassName(key))
-    if m then
-        local line = string.format(L["Stufe %s"], tostring(m.level or "?"))
-        if m.zone and m.zone ~= "" then line = line .. "  " .. m.zone end
-        GameTooltip:AddLine(line, 1, 1, 1)
+    if #keys > 1 then
+        local t = ns.G.TextColor()
+        GameTooltip:AddLine(string.format(L["%d Mitglieder"], #keys), t[1], t[2], t[3])
+        for i = 1, min(#keys, LIST_MAX) do GameTooltip:AddLine(ns.Views.NameLevel(keys[i])) end
+        if #keys > LIST_MAX then
+            GameTooltip:AddLine(string.format(L["und %d weitere"], #keys - LIST_MAX), 0.55, 0.55, 0.55)
+        end
+    else
+        local key = self.key
+        local m = ns.G.roster[key]
+        GameTooltip:AddLine(ns.G.ClassName(key))
+        if m then
+            local line = string.format(L["Stufe %s"], tostring(m.level or "?"))
+            if m.zone and m.zone ~= "" then line = line .. "  " .. m.zone end
+            GameTooltip:AddLine(line, 1, 1, 1)
+        end
+        for _, l in ipairs(ns.Views.MemberLines(key)) do
+            GameTooltip:AddLine(l[1], l[2], l[3], l[4], l[5])
+        end
+        local e = positions[key]
+        if e then
+            GameTooltip:AddLine(string.format(L["Position vor %d s"], floor(GetTime() - e.t)), 0.55, 0.55, 0.55)
+        end
     end
-    for _, l in ipairs(ns.Views.MemberLines(key)) do
-        GameTooltip:AddLine(l[1], l[2], l[3], l[4], l[5])
-    end
-    local e = positions[key]
-    if e then
-        GameTooltip:AddLine(string.format(L["Position vor %d s"], floor(GetTime() - e.t)), 0.55, 0.55, 0.55)
-    end
+    if not ns.testMode then GameTooltip:AddLine(L["Rechtsklick: anflüstern oder einladen"], 0.55, 0.55, 0.55) end
     GameTooltip:Show()
 end
 
 local function PinLeave()
     GameTooltip:Hide()
+end
+
+-- Like the menu on a name in chat, but whispers through our window
+local INVITES = { INVITE = PARTY_INVITE, SUGGEST_INVITE = SUGGEST_INVITE, REQUEST_INVITE = REQUEST_INVITE }
+
+local function MemberMenu(desc, key)
+    local m = ns.G.roster[key]
+    desc:CreateButton(WHISPER, function() ns.UI.Whisper({ key }) end)
+    local ok, kind = pcall(GetDisplayedInviteType, m and m.guid)
+    kind = ok and C.Safe(kind)
+    if not INVITES[kind] then -- the game's rule without its group data
+        kind = IsInGroup() and not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) and "SUGGEST_INVITE"
+            or "INVITE"
+    end
+    local name = m and m.name or key
+    desc:CreateButton(INVITES[kind], function()
+        if kind == "REQUEST_INVITE" then
+            C_PartyInfo.RequestInviteFromUnit(name)
+        else
+            C_PartyInfo.InviteUnit(name)
+        end
+    end)
+end
+
+-- Overlapping dots: one submenu per member
+local function PinMenu(_, root, keys)
+    if #keys == 1 then
+        root:CreateTitle(ns.G.ClassName(keys[1]))
+        MemberMenu(root, keys[1])
+        return
+    end
+    root:CreateTitle(string.format(L["%d Mitglieder"], #keys))
+    for _, key in ipairs(keys) do MemberMenu(root:CreateButton(ns.Views.NameLevel(key)), key) end
+    if #keys > LIST_MAX then root:SetScrollMode(LIST_MAX * 20) end
+end
+
+local function PinClick(self, button)
+    if button ~= "RightButton" or not self.key or ns.testMode then return end
+    GameTooltip:Hide()
+    local keys = {}
+    for i, key in ipairs(Stack(self)) do keys[i] = key end
+    -- A menu goes 500 levels above its owner, so a pin would push it past the 10000 cap
+    MenuUtil.CreateContextMenu(WorldMapFrame, PinMenu, keys)
 end
 
 local function Drop(key)
@@ -305,29 +396,41 @@ local function Release()
     for key in pairs(pinOf) do Drop(key) end
 end
 
--- White circle with a soft edge
+-- White circle with a soft edge, 64 x 64
 local DOT = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+
+-- Mipmapped and off the pixel grid, so it stays round when drawn small
+local function Disc(p, sub)
+    local t = p:CreateTexture(nil, "ARTWORK", nil, sub)
+    t:SetTexture(DOT, nil, nil, "TRILINEAR")
+    t:SetSnapToPixelGrid(false)
+    t:SetTexelSnappingBias(0)
+    return t
+end
 
 local function SizePin(p, size)
     p:SetSize(size, size)
-    p.ring:SetSize(size * 0.88, size * 0.88)
-    p.dot:SetSize(size * 0.66, size * 0.66)
+    p.ring:SetSize(size * 0.86, size * 0.86)
+    p.inner:SetSize(size * 0.62, size * 0.62)
+    p.dot:SetSize(size * 0.46, size * 0.46)
 end
 
 local function Acquire(canvas)
     local p = table.remove(pool)
     if not p then
         p = CreateFrame("Button", nil, canvas)
-        p.edge = p:CreateTexture(nil, "ARTWORK", nil, 0)
-        p.edge:SetTexture(DOT)
+        p.edge = Disc(p, 0)
         p.edge:SetAllPoints()
         p.edge:SetVertexColor(0, 0, 0, 0.9)
-        p.ring = p:CreateTexture(nil, "ARTWORK", nil, 1)
-        p.ring:SetTexture(DOT)
+        p.ring = Disc(p, 1)
         p.ring:SetPoint("CENTER")
-        p.dot = p:CreateTexture(nil, "ARTWORK", nil, 2)
-        p.dot:SetTexture(DOT)
+        p.inner = Disc(p, 2)
+        p.inner:SetPoint("CENTER")
+        p.inner:SetVertexColor(0, 0, 0, 0.9)
+        p.dot = Disc(p, 3)
         p.dot:SetPoint("CENTER")
+        p:RegisterForClicks("RightButtonUp")
+        p:SetScript("OnClick", PinClick)
         p:SetScript("OnEnter", PinEnter)
         p:SetScript("OnLeave", PinLeave)
     end
@@ -344,8 +447,8 @@ local function Context()
     if not mapID or not canvas then return nil end
     ctx.mapID, ctx.canvas = mapID, canvas
     ctx.w, ctx.h = canvas:GetWidth(), canvas:GetHeight()
-    ctx.size, ctx.level = PinSize(), canvas:GetFrameLevel() + 2000
-    ctx.roster, ctx.group, ctx.gc, ctx.now = ns.G.Roster(), GroupKeys(), ns.G.Color(), GetTime()
+    ctx.size = PinSize()
+    ctx.roster, ctx.group, ctx.gc, ctx.now = ns.G.roster, GroupKeys(), ns.G.Color(), GetTime()
     return ctx
 end
 
@@ -362,7 +465,7 @@ local function Place(key, c)
         p = Acquire(c.canvas)
         p.key = key
         local m = c.roster[key]
-        local rc = m and m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
+        local rc = m and m.class and RAID_CLASS_COLORS[m.class]
         if rc then
             p.dot:SetVertexColor(rc.r, rc.g, rc.b, 1)
         else
@@ -370,12 +473,13 @@ local function Place(key, c)
         end
         p.ring:SetVertexColor(c.gc[1], c.gc[2], c.gc[3], 1)
         SizePin(p, c.size)
-        p:SetFrameLevel(c.level)
+        p:SetFrameLevel(PIN_LEVEL)
         p:Show()
         pinOf[key] = p
         pinCount = pinCount + 1
     end
-    p:SetPoint("CENTER", c.canvas, "TOPLEFT", x * c.w, -y * c.h)
+    p.px, p.py = x * c.w, y * c.h
+    p:SetPoint("CENTER", c.canvas, "TOPLEFT", p.px, -p.py)
 end
 
 function P.Refresh()
@@ -409,8 +513,8 @@ end
 function P.SetPinScale(v)
     v = floor((tonumber(v) or 100) / SCALE_STEP + 0.5) * SCALE_STEP
     if v < SCALE_MIN then v = SCALE_MIN elseif v > SCALE_MAX then v = SCALE_MAX end
-    if v == S.opt.pinScale then return end
-    S.opt.pinScale = v
+    if v == S.opt.dotScale then return end
+    S.opt.dotScale = v
     P.Rescale()
     ns.UI.MarkDirty()
 end
@@ -470,9 +574,7 @@ local function ButtonWheel(self, delta)
 end
 
 local function ButtonClick(self)
-    if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then
-        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-    end
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
     P.SetShowPins(not S.opt.showPins)
     if GameTooltip:GetOwner() == self then ButtonEnter(self) end
 end
@@ -581,8 +683,8 @@ function P.Init()
     P.hooked = true
     WorldMapFrame:HookScript("OnShow", OnShow)
     WorldMapFrame:HookScript("OnHide", OnHide)
-    if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", MapChanged) end
-    if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", P.Rescale) end
+    hooksecurefunc(WorldMapFrame, "OnMapChanged", MapChanged)
+    hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", P.Rescale)
 end
 
 function P.Pause()

@@ -88,12 +88,12 @@ local function UpdateInstance()
     ns.inInstance = inside
     if inside then
         ns.instanceSince = S.Now()
-        for _, e in ipairs(INSTANCE_EVENTS) do pcall(frame.UnregisterEvent, frame, e) end
+        for _, e in ipairs(INSTANCE_EVENTS) do frame:UnregisterEvent(e) end
         ns.Comm.Pause(true)
         ns.Map.Pause()
         return
     end
-    for _, e in ipairs(INSTANCE_EVENTS) do pcall(frame.RegisterEvent, frame, e) end -- unknown events throw
+    for _, e in ipairs(INSTANCE_EVENTS) do frame:RegisterEvent(e) end
     ns.Map.GroupChanged()
     ns.Comm.Pause(false)
     if startLater then -- start as after a login, no catch-up
@@ -129,17 +129,14 @@ end
 handlers.PLAYER_LOGIN = function()
     C.InitRealm()
     ns.me = C.UnitKey("player")
-    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
-        pcall(C_ChatInfo.RegisterAddonMessagePrefix, ns.PREFIX)
-    end
+    C_ChatInfo.RegisterAddonMessagePrefix(ns.PREFIX)
     ns.Map.Init()
     ns.UI.InitCommunities()
     for _, e in ipairs({ "PLAYER_GUILD_UPDATE", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
-        "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP" }) do
+        "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED",
+        "QUEST_TURNED_IN", "PLAYER_LEVEL_UP" }) do
         frame:RegisterEvent(e)
     end
-    pcall(frame.RegisterEvent, frame, "NEW_RECIPE_LEARNED")
-    pcall(frame.RegisterEvent, frame, "TRADE_SKILL_DATA_SOURCE_CHANGED")
     UpdateInstance() -- registers INSTANCE_EVENTS outside instances
     C_Timer.After(2, UpdateGuild)
 end
@@ -215,7 +212,6 @@ local function Done(name, t0, ...)
 end
 
 local function Timed(name, fn)
-    if not clock or type(fn) ~= "function" then return fn end
     return function(...)
         local t0 = clock()
         return Done(name, t0, fn(...))
@@ -253,16 +249,12 @@ Report = function(fresh) -- fresh: reread the roster, not at logout
     add("%s: %s | UnitName: %s / %s | %s: %s | %s: %s", L["Ich"], tostring(ns.me), tostring(C.Safe(n1)), tostring(C.Safe(n2)),
         L["Gildenliste"], tostring(ns.G.selfKey), L["Echo"], tostring(ns.Comm.selfSender))
     local okI, inInst, instType = pcall(IsInInstance)
-    add("%s: %s | %s: %s (%s) | %s: %s", L["Ort"], tostring(C.Safe(GetRealZoneText and GetRealZoneText())),
+    add("%s: %s | %s: %s (%s) | %s: %s", L["Ort"], tostring(C.Safe(GetRealZoneText())),
         L["Instanz"], Yes(okI and C.Safe(inInst)), tostring(okI and C.Safe(instType) or "-"), L["Kampf"],
-        Yes(InCombatLockdown and InCombatLockdown()))
-    local api = C_TradeSkillUI
-    local okG, gts = pcall(function() return api and api.IsGuildTradeSkillsEnabled and api.IsGuildTradeSkillsEnabled() end)
-    local lock, realm, last, counts = ns.Comm.Flags()
-    add("%s: %s | %s: %s | %s: %s", L["Gilden-Berufe von Blizzard"], tostring(okG and gts), L["Chat-Sperre"],
-        tostring(lock), L["Realm sperrt Addon-Chat in Kanälen"], tostring(realm))
-    add("%s: %s | %s: %s | %s: %s", L["Ruhemodus (Instanz)"], Yes(ns.Comm.paused), L["letzte Sendung"], last,
-        L["Antworten"], counts)
+        Yes(InCombatLockdown()))
+    local lock, last, counts = ns.Comm.Flags()
+    add("%s: %s | %s: %s | %s: %s | %s: %s", L["Chat-Sperre"], tostring(lock), L["Ruhemodus (Instanz)"],
+        Yes(ns.Comm.paused), L["letzte Sendung"], last, L["Antworten"], counts)
     local c = ns.me and S.db.chars[ns.me]
     if c then
         local lines = {}
@@ -315,23 +307,14 @@ Report = function(fresh) -- fresh: reread the roster, not at logout
         add(L["Test aktiv: %d Mitglieder simuliert, %d Positionen eingespeist, Versand gesperrt"], members, fed)
     end
     -- No memory reading or collectgarbage here, both take 100+ ms
-    local prof, metric = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
-    local cpu = "-"
-    if prof and metric and prof.GetAddOnMetric then
-        local okE, on = pcall(prof.IsEnabled)
-        if okE and C.Safe(on) then
-            local function get(fn, ...)
-                local ok, v = pcall(fn, ...)
-                return ok and tonumber(C.Safe(v)) or 0
-            end
-            local avg = get(prof.GetAddOnMetric, ADDON, metric.SessionAverageTime)
-            local all = get(prof.GetOverallMetric, metric.SessionAverageTime)
-            cpu = string.format(L["im Schnitt %.4f ms pro Frame, zuletzt %.4f ms, Spitze %.2f ms, %d Frames über 1 ms, Anteil an allen Addons %.1f %%"],
-                avg, get(prof.GetAddOnMetric, ADDON, metric.RecentAverageTime), get(prof.GetAddOnMetric, ADDON, metric.PeakTime),
-                get(prof.GetAddOnMetric, ADDON, metric.CountTimeOver1Ms), all > 0 and avg / all * 100 or 0)
-        else
-            cpu = L["Blizzard-Profiler aus"]
-        end
+    local prof, metric = C_AddOnProfiler, Enum.AddOnProfilerMetric
+    local cpu = L["Blizzard-Profiler aus"]
+    if prof.IsEnabled() then
+        local avg = prof.GetAddOnMetric(ADDON, metric.SessionAverageTime)
+        local all = prof.GetOverallMetric(metric.SessionAverageTime)
+        cpu = string.format(L["im Schnitt %.4f ms pro Frame, zuletzt %.4f ms, Spitze %.2f ms, %d Frames über 1 ms, Anteil an allen Addons %.1f %%"],
+            avg, prof.GetAddOnMetric(ADDON, metric.RecentAverageTime), prof.GetAddOnMetric(ADDON, metric.PeakTime),
+            prof.GetAddOnMetric(ADDON, metric.CountTimeOver1Ms), all > 0 and avg / all * 100 or 0)
     end
     add("%s: %s", L["Rechenzeit"], cpu)
     local names = {}
@@ -399,7 +382,7 @@ local function ShowReport(lines)
         local eb = CreateFrame("EditBox", nil, scroll)
         eb:SetMultiLine(true)
         eb:SetAutoFocus(false)
-        eb:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
+        eb:SetFontObject(ChatFontNormal)
         eb:SetWidth(580)
         eb:SetScript("OnEscapePressed", function() f:Hide() end)
         eb:SetScript("OnTextChanged", function(self, userInput) -- read only
@@ -420,14 +403,11 @@ local function ShowReport(lines)
 end
 
 local function MemoryCheck()
-    if not (UpdateAddOnMemoryUsage and GetAddOnMemoryUsage) then return end
-    local t0 = clock and clock()
-    pcall(UpdateAddOnMemoryUsage)
-    local dt = t0 and (clock() - t0) or 0
-    local ok, kb = pcall(GetAddOnMemoryUsage, ADDON)
-    kb = ok and tonumber(C.Safe(kb)) or 0
+    local t0 = clock()
+    UpdateAddOnMemoryUsage()
+    local dt = clock() - t0
     ns.Print(L["Speicher: %.0f KB. Die Messung hat %.0f ms gedauert, weil sie den Speicher aller Addons durchzählt; Blizzards Profiler rechnet das CORE BAKERS als Spitze zu."],
-        kb, dt)
+        GetAddOnMemoryUsage(ADDON), dt)
 end
 
 local function Help()

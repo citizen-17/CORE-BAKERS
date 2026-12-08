@@ -16,13 +16,17 @@ S.SECS = SECS
 local MAX_MEMBERS = 2000
 local MAX_PAYLOAD = 6000
 
-local DEFAULT_OPT = { shareAlts = true, sharePos = true, showPins = true, tooltip = true, notes = true, pinScale = 100 }
+local DEFAULT_OPT = { shareAlts = true, sharePos = true, showPins = true, tooltip = true, notes = false, dotScale = 100 }
 
 function S.Init()
     if type(CoreBakersDB) ~= "table" then CoreBakersDB = {} end
     db = CoreBakersDB
-    db.v = 1
     if type(db.opt) ~= "table" then db.opt = {} end
+    if db.v ~= 2 then
+        db.v = 2
+        db.opt.pinScale = nil -- no longer used
+        db.opt.notes = nil -- reset to the default
+    end
     for k, v in pairs(DEFAULT_OPT) do
         if db.opt[k] == nil then db.opt[k] = v end
     end
@@ -37,8 +41,7 @@ function S.Init()
 end
 
 function S.Now()
-    local t = (GetServerTime and GetServerTime()) or time()
-    return t - ns.EPOCH
+    return GetServerTime() - ns.EPOCH
 end
 
 function S.Bump(old)

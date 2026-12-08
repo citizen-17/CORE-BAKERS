@@ -12,7 +12,7 @@ Open the Guild & Communities window and select your guild. The bread tab on the 
 
 Click a column heading to sort by it. A second click reverses the order, a third one sorts online members first again. Each page keeps its sort order. Headings and highlights use the color of your guild tabard.
 
-Right-click a name to whisper that player in a small window. Right-click a recipe in the search to whisper its crafters, online ones first, with a request and the recipe link already filled in. You can edit the text before sending. Not in combat.
+Right-click a name to whisper that player in a small window. Right-click a recipe in the search to whisper its crafters, online ones first, with a request and the recipe link already filled in. You can edit the text before sending. Click Send, or press Enter twice: the first Enter leaves the text box. Not in combat.
 
 ## Professions
 
@@ -20,21 +20,23 @@ Right-click a name to whisper that player in a small window. Right-click a recip
 - Click a profession to collapse or expand it. It shows how many of its crafters are online.
 - Search by recipe or item name. Each match shows who can craft it, online members first, and how many of them are online ("3 of 12 online").
 - Your recipes are read when you open your profession window. New recipes are added automatically.
-- Members without the addon still show up if their guild note names their profession, e.g. "BS", "Engi" or "Ench".
 
 ## Alts
 
 - Characters of the same WoW account are grouped into main and alts once each of them has been logged in with CORE BAKERS.
 - Pick your main under Options. Otherwise the highest level is the main, but never a character with the guild rank "Twink" or "Alt".
-- For members without the addon, a guild note with another member's first name (e.g. "Twink von Zanta") links the two, if that first name is unique in the guild.
+
+## Guild notes
+
+With "Read guild notes" turned on under Options (off by default), members without the addon also show up if their guild note names a profession ("BS", "Engi", "Ench") or their main by a first name that is unique in the guild ("Twink von Zanta").
 
 ## Keys and attunements
 
-Upper Blackrock Spire (Seal of Ascension), Scholomance (Skeleton Key) and Onyxia (Drakefire Amulet), read from completed quests. Members without the addon count if their note says "UBRS Key".
+Upper Blackrock Spire (Seal of Ascension), Scholomance (Skeleton Key) and Onyxia (Drakefire Amulet), read from completed quests.
 
 ## World map
 
-Guild members with the addon are shown on the world map as dots in their class color with a ring in the guild color (green for CORE BAKERS). Positions are only shared while someone in the guild has a map open that shows you, and never in instances. Members of your own group or raid are already shown by the game, so they are left out. Sharing can be turned off.
+Guild members with the addon are shown on the world map as dots in their class color with a ring in the guild color (green for CORE BAKERS). Positions are only shared while someone in the guild has a map open that shows you, and never in instances. Members of your own group or raid are already shown by the game, so they are left out. Sharing can be turned off. Right-click a dot to whisper that member or invite them to your group, as with a name in chat. Where dots overlap, the tooltip lists everyone there, and the menu has an entry for each of them.
 
 The button with your guild emblem on the left edge of the map, below the Blizzard and Questie buttons, shows or hides guild members. While they are hidden, no positions are requested. Use the mouse wheel over the button to change the dot size, or set it under Options.
 
@@ -90,7 +92,7 @@ Gilden-Addon für World of Warcraft: Forever. Es fügt dem Fenster Gilde & Commu
 
 Ein Klick auf eine Spaltenüberschrift sortiert danach. Ein zweiter Klick dreht die Reihenfolge um, ein dritter zeigt wieder zuerst, wer online ist. Jede Seite merkt sich ihre Sortierung. Überschriften und Hervorhebungen haben die Farbe eures Gildenwappens.
 
-Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein Rechtsklick auf ein Rezept in der Suche flüstert seine Hersteller an, wer online ist zuerst, mit fertiger Anfrage und Rezept-Link. Den Text kannst du vor dem Senden ändern. Nicht im Kampf.
+Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein Rechtsklick auf ein Rezept in der Suche flüstert seine Hersteller an, wer online ist zuerst, mit fertiger Anfrage und Rezept-Link. Den Text kannst du vor dem Senden ändern. Gesendet wird mit dem Knopf oder mit zweimal Enter: Das erste Enter verlässt das Textfeld. Nicht im Kampf.
 
 ## Berufe
 
@@ -98,21 +100,23 @@ Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein
 - Ein Klick auf einen Beruf klappt ihn ein oder aus. Er zeigt, wie viele seiner Hersteller online sind.
 - Suche nach Rezept- oder Gegenstandsnamen. Jeder Treffer zeigt, wer ihn herstellen kann, wer online ist zuerst, und wie viele davon online sind ("3 von 12 online").
 - Deine Rezepte werden gelesen, wenn du dein Berufsfenster öffnest. Neue Rezepte kommen automatisch dazu.
-- Mitglieder ohne Addon erscheinen trotzdem, wenn ihre Gildennotiz den Beruf nennt, z. B. "BS", "Ingi" oder "VZ".
 
 ## Twinks
 
 - Charaktere desselben WoW-Accounts werden zu Main und Twinks zusammengefasst, sobald jeder einmal mit CORE BAKERS eingeloggt war.
 - Deinen Main wählst du unter Optionen. Sonst ist die höchste Stufe der Main, aber nie ein Charakter mit dem Gildenrang "Twink" oder "Alt".
-- Bei Mitgliedern ohne Addon verknüpft eine Gildennotiz mit dem Vornamen eines anderen Mitglieds (z. B. "Twink von Zanta") die beiden, wenn der Vorname in der Gilde nur einmal vorkommt.
+
+## Gildennotizen
+
+Ist unter Optionen "Gildennotizen auswerten" eingeschaltet (standardmäßig aus), erscheinen auch Mitglieder ohne Addon, deren Gildennotiz einen Beruf ("BS", "Ingi", "VZ") oder ihren Main mit einem in der Gilde eindeutigen Vornamen nennt ("Twink von Zanta").
 
 ## Schlüssel und Einstimmungen
 
-Obere Schwarzfelsspitze (Siegel des Aufstiegs), Scholomance (Skelettschlüssel) und Onyxia (Drachenfeueramulett), erkannt an erledigten Quests. Mitglieder ohne Addon zählen, wenn in ihrer Notiz "UBRS Key" steht.
+Obere Schwarzfelsspitze (Siegel des Aufstiegs), Scholomance (Skelettschlüssel) und Onyxia (Drachenfeueramulett), erkannt an erledigten Quests.
 
 ## Weltkarte
 
-Gildenmitglieder mit dem Addon erscheinen auf der Weltkarte als Punkte in ihrer Klassenfarbe mit einem Ring in der Gildenfarbe (bei CORE BAKERS grün). Positionen werden nur geteilt, solange jemand aus der Gilde eine Karte offen hat, auf der du zu sehen bist, und nie in Instanzen. Mitglieder deiner Gruppe oder deines Schlachtzugs zeigt das Spiel schon selbst, die fallen weg. Das Teilen lässt sich abschalten.
+Gildenmitglieder mit dem Addon erscheinen auf der Weltkarte als Punkte in ihrer Klassenfarbe mit einem Ring in der Gildenfarbe (bei CORE BAKERS grün). Positionen werden nur geteilt, solange jemand aus der Gilde eine Karte offen hat, auf der du zu sehen bist, und nie in Instanzen. Mitglieder deiner Gruppe oder deines Schlachtzugs zeigt das Spiel schon selbst, die fallen weg. Das Teilen lässt sich abschalten. Mit Rechtsklick auf einen Punkt flüsterst du das Mitglied an oder lädst es in deine Gruppe ein, wie bei einem Namen im Chat. Liegen Punkte übereinander, zeigt der Tooltip alle Mitglieder dort, und im Menü hat jedes einen eigenen Eintrag.
 
 Der Knopf mit eurem Gildenwappen am linken Kartenrand, unter den Knöpfen von Blizzard und Questie, blendet die Gildenmitglieder ein oder aus. Solange sie ausgeblendet sind, werden keine Positionen angefragt. Mit dem Mausrad über dem Knopf änderst du die Größe der Punkte, das geht auch unter Optionen.
 
