@@ -63,6 +63,7 @@ local function RosterLine(tt, key)
     tt:AddLine(line, 1, 1, 1)
     if not m.online then tt:AddLine(L["offline"], 0.55, 0.55, 0.55) end
 end
+V.RosterLine = RosterLine
 
 -- Tooltip lines: { text, r, g, b, wrap }
 function V.MemberLines(key)
@@ -198,6 +199,7 @@ local function RecipeTip(tt, d)
     end
     if #sorted > 12 then tt:AddLine(format(L["und %d weitere"], #sorted - 12), 0.55, 0.55, 0.55) end
     WhisperHint(tt, Whisperable(d.keys))
+    tt:AddLine(L["Shift-Klick auf den Namen: im Chat verlinken"], 0.55, 0.55, 0.55)
 end
 
 local function MemberRow(e)
@@ -292,6 +294,7 @@ local function BuildProf(q, col, desc)
                 sort(res, cmp)
             end
             data[#data + 1] = { header = true, c = { accent .. L["Rezepte"] .. "|r", format(L["%d Treffer"], total) } }
+            data.links = true
             for i = 1, math.min(#res, MAX_HITS) do
                 local r = res[i]
                 data[#data + 1] = { c = { r.name, CraftersLine(r.keys), OnlineText(r.online or OnlineCount(r.keys), #r.keys) },

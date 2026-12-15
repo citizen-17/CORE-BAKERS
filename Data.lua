@@ -10,7 +10,7 @@ ns.PROTO = 1
 ns.EPOCH = 1767225600 -- 2026-01-01 00:00 UTC
 ns.ICON = 133968 -- Freshly Baked Bread
 
--- A completed quest means the key. The position is the bit in the K section: only append.
+-- A completed quest or the item in bags or bank means the key. The position is the bit in the K section: only append.
 -- hidden: not on Forever yet, the bit stays reserved.
 ns.KEYS = {
     { short = "UBRS", name = L["Siegel des Aufstiegs (Obere Schwarzfelsspitze)"], quests = { 4743 } },
@@ -18,6 +18,7 @@ ns.KEYS = {
     { short = "Ony", name = L["Drachenfeueramulett (Onyxias Hort)"], quests = { 6502, 6602 } },
     { short = "MC", quests = { 7848 }, hidden = true },
     { short = "BWL", quests = { 7761 }, hidden = true },
+    { short = "Vord'anaar", name = L["Brosche der Wächterinnen (Vord'anaargefängnis)"], quests = { 96266 }, item = 277136 },
 }
 ns.KEY_LIST = {}
 ns.KEY_QUEST = {}
@@ -30,12 +31,14 @@ for i, k in ipairs(ns.KEYS) do
 end
 ns.TABARD_BIT = 20 -- K section: bit 20 = tabard state known, bit 21 = guild tabard shown
 
--- Crafting professions by skill line ID
+-- Crafting professions and Lockpicking by skill line ID
+ns.LOCKPICKING = 633
 ns.PROF_NAME = {
     [164] = L["Schmiedekunst"], [165] = L["Lederverarbeitung"], [197] = L["Schneiderei"],
     [171] = L["Alchemie"], [202] = L["Ingenieurskunst"], [333] = L["Verzauberkunst"],
+    [633] = L["Schlossknacken"],
 }
-ns.PROF_ORDER = { 164, 165, 197, 171, 202, 333 }
+ns.PROF_ORDER = { 164, 165, 197, 171, 202, 333, 633 }
 
 function ns.ProfName(line)
     return ns.PROF_NAME[line] or string.format(L["Beruf %d"], line)

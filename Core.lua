@@ -109,6 +109,7 @@ local function UpdateInstance()
         ns.G.Request()
         ns.Collect.ProfsLater()
         ns.Collect.TabardLater()
+        ns.Collect.ScanKeys()
         ns.Comm.CatchUp(ns.instanceSince - 60)
         ns.instanceSince = nil
     end
@@ -356,12 +357,7 @@ local function ShowReport(lines)
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        f:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 14,
-            insets = { left = 3, right = 3, top = 3, bottom = 3 },
-        })
+        f:SetBackdrop(ns.UI.BACKDROP)
         f:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
         f:SetBackdropBorderColor(0.7, 0.7, 0.7, 1)
         local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")

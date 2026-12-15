@@ -316,13 +316,8 @@ local function PinEnter(self)
         end
     else
         local key = self.key
-        local m = ns.G.roster[key]
         GameTooltip:AddLine(ns.G.ClassName(key))
-        if m then
-            local line = string.format(L["Stufe %s"], tostring(m.level or "?"))
-            if m.zone and m.zone ~= "" then line = line .. "  " .. m.zone end
-            GameTooltip:AddLine(line, 1, 1, 1)
-        end
+        ns.Views.RosterLine(GameTooltip, key)
         for _, l in ipairs(ns.Views.MemberLines(key)) do
             GameTooltip:AddLine(l[1], l[2], l[3], l[4], l[5])
         end

@@ -56,40 +56,56 @@ function K.ScanMeta()
     end
 end
 
-local profList, present = {}, {}
+local profList, rankOf, maxOf = {}, {}, {}
 
-function K.ScanProfs()
-    local c = Me()
-    if not c then return end
+-- Crafting professions from the profession list, Lockpicking from the skill list
+local function ReadSkills()
     local ok, a, b, d, e, f, g = pcall(GetProfessions)
-    if not ok then return end
+    if not ok then return false end
     profList[1], profList[2], profList[3], profList[4], profList[5], profList[6] = a, b, d, e, f, g
-    wipe(present)
-    local changed, significant = false, false
+    wipe(rankOf)
+    wipe(maxOf)
     for i = 1, 6 do
         local index = C.Safe(profList[i])
         if index then
             local okI, _, _, rank, maxRank, _, _, line = pcall(GetProfessionInfo, index)
-            line, rank, maxRank = C.Safe(line), C.Safe(rank) or 0, C.Safe(maxRank) or 0
+            line = C.Safe(line)
             if okI and type(line) == "number" and ns.PROF_NAME[line] then
-                present[line] = true
-                local p = c.prof[line]
-                if not p then
-                    p = { rank = 0, max = 0, r = {} }
-                    c.prof[line] = p
-                    significant = true
-                end
-                if p.rank ~= rank or p.max ~= maxRank then
-                    -- Small skill gains are not broadcast; others fetch them after the next hello
-                    if abs(rank - (p.sent or 0)) >= 25 or rank == maxRank or p.max ~= maxRank then significant = true end
-                    p.rank, p.max = rank, maxRank
-                    changed = true
-                end
+                rankOf[line], maxOf[line] = C.Safe(rank) or 0, C.Safe(maxRank) or 0
             end
         end
     end
+    local okS, info = pcall(C_SkillInfo.GetSkillLineInfoByID, ns.LOCKPICKING)
+    info = okS and C.Safe(info) or nil
+    local maxRank = type(info) == "table" and C.Safe(info.maxRank) or 0
+    if maxRank > 0 then rankOf[ns.LOCKPICKING], maxOf[ns.LOCKPICKING] = C.Safe(info.rank) or 0, maxRank end
+    return true
+end
+
+function K.ScanProfs()
+    local c = Me()
+    if not c or not ReadSkills() then return end
+    local changed, significant = false, false
+    for line, rank in pairs(rankOf) do
+        local maxRank = maxOf[line]
+        local p = c.prof[line]
+        if not p then
+            -- Lockpicking has no recipes, so its list counts as read
+            p = { rank = 0, max = 0, r = {}, scanned = line == ns.LOCKPICKING or nil }
+            c.prof[line] = p
+            significant = true
+        end
+        if p.rank ~= rank or p.max ~= maxRank then
+            -- Small gains and Lockpicking cap changes wait for the next hello
+            if abs(rank - (p.sent or 0)) >= 25 or line ~= ns.LOCKPICKING and (rank == maxRank or p.max ~= maxRank) then
+                significant = true
+            end
+            p.rank, p.max = rank, maxRank
+            changed = true
+        end
+    end
     for line in pairs(c.prof) do
-        if not present[line] then
+        if not rankOf[line] then
             c.prof[line] = nil
             significant = true
         end
@@ -186,19 +202,24 @@ function K.RecipeLearned(id)
     end
 end
 
+local function HasKey(k)
+    if k.item then
+        local ok, n = pcall(C_Item.GetItemCount, k.item, true)
+        if ok and (C.Safe(n) or 0) > 0 then return true end
+    end
+    for _, q in ipairs(k.quests) do
+        local ok, done = pcall(C_QuestLog.IsQuestFlaggedCompleted, q)
+        if ok and C.Safe(done) == true then return true end
+    end
+    return false
+end
+
 function K.ScanKeys()
     local c = Me()
     if not c then return end
-    local check = C_QuestLog.IsQuestFlaggedCompleted
     local mask = 0
     for _, k in ipairs(ns.KEY_LIST) do
-        for _, q in ipairs(k.quests) do
-            local ok, done = pcall(check, q)
-            if ok and C.Safe(done) == true then
-                mask = mask + 2 ^ k.bit
-                break
-            end
-        end
+        if HasKey(k) then mask = mask + 2 ^ k.bit end
     end
     if mask ~= c.keys or (c.kr or 0) == 0 then
         c.keys = mask

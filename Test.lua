@@ -59,21 +59,32 @@ local function Pick(pool, n)
 end
 
 local function MakeData()
-    local pools = {}
-    for _, line in ipairs(ns.PROF_ORDER) do pools[line] = Pool(line) end
+    local pools, crafts = {}, {}
+    for _, line in ipairs(ns.PROF_ORDER) do
+        if line ~= ns.LOCKPICKING then
+            crafts[#crafts + 1] = line
+            pools[line] = Pool(line)
+        end
+    end
     local now, data, i = S.Now(), {}, 1
     while i <= #members do
         local size = random(1, 3)
         local acct, main = C.Token(6), random() < 0.7 and members[i] or nil
         for j = i, min(#members, i + size - 1) do
-            local a, b = random(1, #ns.PROF_ORDER), random(1, #ns.PROF_ORDER - 1)
+            local a, b = random(1, #crafts), random(1, #crafts - 1)
             if b >= a then b = b + 1 end
             local profs = {}
             for _, k in ipairs({ a, b }) do
-                local line, rank = ns.PROF_ORDER[k], random(1, 300)
+                local line, rank = crafts[k], random(1, 300)
                 profs[#profs + 1] = { line = line, rank = rank, scanned = true,
                     max = rank <= 75 and 75 or rank <= 150 and 150 or rank <= 225 and 225 or 300,
                     ids = Pick(pools[line], floor(rank * 0.45) + random(0, 15)) }
+            end
+            local m = ns.G.roster[members[j]]
+            local level = m and m.class == "ROGUE" and (m.level or 60)
+            if level and level >= 16 then
+                profs[#profs + 1] = { line = ns.LOCKPICKING, rank = random(1, level * 5), max = level * 5,
+                    scanned = true, ids = {} }
             end
             local mask = 0
             for _, k in ipairs(ns.KEY_LIST) do

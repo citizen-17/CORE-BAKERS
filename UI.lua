@@ -15,6 +15,7 @@ local BACKDROP = {
     edgeSize = 12,
     insets = { left = 3, right = 3, top = 3, bottom = 3 },
 }
+U.BACKDROP = BACKDROP
 local MAXCOLS = 7
 local TAB_ORDER = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
 
@@ -36,7 +37,24 @@ local function RowEnter(row)
     end
 end
 
-local function RowLeave() GameTooltip:Hide() end
+local function HideTip() GameTooltip:Hide() end
+
+-- Recipe rows carry a link only while a chat line is being typed, so other clicks stay with the row
+local LINK = "|Hspell:%d:0|h%s|h"
+local FILL = "|TInterface\\Common\\spacer:%d:%d|t"
+
+local function Typing()
+    local eb = ChatFrameUtil.GetActiveWindow()
+    return eb and eb:HasFocus() or false
+end
+
+local function ListUpdate(lst)
+    local typing = Typing()
+    if typing ~= lst.typing then
+        lst.typing = typing
+        lst:Refresh()
+    end
+end
 
 -- Whisper window. Forever refuses addon chat lines, so a secure macro button sends /w.
 local whisper
@@ -219,7 +237,7 @@ end
 
 local function RowClick(row, button)
     local d = row.d
-    if not d then return end
+    if not d or (d.id and IsModifiedClick("CHATLINK")) then return end
     if button == "RightButton" and not d.header then
         local keys = d.keys or (d.group and d.group.keys) or (d.key and { d.key })
         if keys then
@@ -231,7 +249,10 @@ local function RowClick(row, button)
 end
 
 local function NewRow(lst, i)
-    local row = CreateFrame("Button", nil, lst)
+    -- Link clicks run the template's Blizzard handler, so Shift-click links never taint the chat box
+    local row = CreateFrame("Button", nil, lst, "InlineHyperlinkFrameTemplate")
+    row:SetScript("OnHyperlinkEnter", nil)
+    row:SetScript("OnHyperlinkLeave", nil)
     row:SetHeight(ROW)
     row:SetPoint("TOPLEFT", lst, "TOPLEFT", 0, -(i - 1) * ROW)
     row:SetPoint("RIGHT", lst.bar, "LEFT", -4, 0)
@@ -252,8 +273,11 @@ local function NewRow(lst, i)
         fs:SetHeight(ROW)
         row.cols[c] = fs
     end
+    -- Invisible link across the whole name cell
+    row.hit = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.hit:SetPoint("LEFT", row.cols[1], "LEFT")
     row:SetScript("OnEnter", RowEnter)
-    row:SetScript("OnLeave", RowLeave)
+    row:SetScript("OnLeave", HideTip)
     row:SetScript("OnClick", RowClick)
     return row
 end
@@ -277,7 +301,7 @@ end
 
 local function NewList(parent)
     local lst = CreateFrame("Frame", nil, parent)
-    lst.rows, lst.data, lst.offset = {}, {}, 0
+    lst.rows, lst.data, lst.offset, lst.typing = {}, {}, 0, false
     lst:EnableMouseWheel(true)
     local bar = CreateFrame("Slider", nil, lst, "BackdropTemplate")
     bar:SetOrientation("VERTICAL")
@@ -306,11 +330,13 @@ local function NewList(parent)
         self.bar:SetValue(self.offset)
         self.syncing = nil
         self.bar:SetShown(maxOff > 0)
+        local fill = self.typing and vis > 0 and format(FILL, ROW, floor(self.rows[1].cols[1]:GetWidth()))
         for i = 1, vis do
             local row, d = self.rows[i], self.data[self.offset + i]
             if d then
                 row.d = d
                 for c = 1, MAXCOLS do row.cols[c]:SetText(d.c[c] or "") end
+                row.hit:SetText(fill and d.id and format(LINK, d.id, fill) or "")
                 row.bg:SetShown(d.header and true or false)
                 row:Show()
             else
@@ -343,6 +369,8 @@ local function NewList(parent)
     function lst:SetData(data, keepOffset)
         self.data = data
         if not keepOffset then self.offset = 0 end
+        self.typing = data.links and Typing() or false
+        self:SetScript("OnUpdate", data.links and ListUpdate or nil)
         self:Refresh()
     end
 
@@ -407,7 +435,7 @@ local function NewHeaderButton(parent, c)
     hl:SetColorTexture(1, 1, 1, 0.06)
     b:SetScript("OnClick", HeaderClick)
     b:SetScript("OnEnter", HeaderEnter)
-    b:SetScript("OnLeave", RowLeave)
+    b:SetScript("OnLeave", HideTip)
     b:Hide()
     return b
 end

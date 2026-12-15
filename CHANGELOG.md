@@ -2,6 +2,12 @@
 
 *Deutsche Fassung weiter unten.*
 
+## 0.3.3
+
+- Professions: Lockpicking of rogues, with skill level, as its own list.
+- Recipe search: Shift-click a recipe name to link it in chat.
+- Keys: Brooch of the Wardens for the Vord'anaar Prison in Barrow Deeps.
+
 ## 0.3.2
 
 - World map: at 100 % the dots are now as big as the game's group dots, at most 200 %. Smoother edges and a thin black ring inside, so they stand out from the game's group dots. The size is set back to 100 %.
@@ -66,6 +72,12 @@ First public version.
 ---
 
 # Changelog (Deutsch)
+
+## 0.3.3
+
+- Berufe: Schlossknacken der Schurken, mit Stufe, als eigene Liste.
+- Rezeptsuche: Shift-Klick auf einen Rezeptnamen verlinkt das Rezept im Chat.
+- Schlüssel: Brosche der Wächterinnen für das Vord'anaargefängnis in den Tiefengrabhügeln.
 
 ## 0.3.2
 

@@ -17,8 +17,9 @@ Right-click a name to whisper that player in a small window. Right-click a recip
 ## Professions
 
 - Crafting professions of your guild (Blacksmithing, Leatherworking, Tailoring, Alchemy, Engineering, Enchanting) with skill level and number of recipes.
+- Lockpicking of your guild's rogues, with skill level.
 - Click a profession to collapse or expand it. It shows how many of its crafters are online.
-- Search by recipe or item name. Each match shows who can craft it, online members first, and how many of them are online ("3 of 12 online").
+- Search by recipe or item name. Each match shows who can craft it, online members first, and how many of them are online ("3 of 12 online"). Shift-click a recipe name to link it in chat.
 - Your recipes are read when you open your profession window. New recipes are added automatically.
 
 ## Alts
@@ -32,7 +33,7 @@ With "Read guild notes" turned on under Options (off by default), members withou
 
 ## Keys and attunements
 
-Upper Blackrock Spire (Seal of Ascension), Scholomance (Skeleton Key) and Onyxia (Drakefire Amulet), read from completed quests.
+Upper Blackrock Spire (Seal of Ascension), Scholomance (Skeleton Key), Onyxia (Drakefire Amulet) and the Vord'anaar Prison in Barrow Deeps (Brooch of the Wardens), read from completed quests. The brooch also counts while it is in your bags or bank.
 
 ## World map
 
@@ -57,7 +58,7 @@ Every member with CORE BAKERS stores the guild data and passes it on, so nobody 
 
 ## What is shared
 
-Only with your guild, over the hidden addon channel: your crafting professions and recipes, your keys, a random account token that links your alts, and your position while someone views a map that shows you. Alt linking and position sharing can be turned off under Options. When someone leaves the guild, their data is deleted and no longer passed on.
+Only with your guild, over the hidden addon channel: your crafting professions and recipes, Lockpicking if you play a rogue, your keys, a random account token that links your alts, and your position while someone views a map that shows you. Alt linking and position sharing can be turned off under Options. When someone leaves the guild, their data is deleted and no longer passed on.
 
 ## Commands
 
@@ -97,8 +98,9 @@ Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein
 ## Berufe
 
 - Die Herstellberufe deiner Gilde (Schmiedekunst, Lederverarbeitung, Schneiderei, Alchemie, Ingenieurskunst, Verzauberkunst) mit Stufe und Anzahl der Rezepte.
+- Schlossknacken der Schurken deiner Gilde, mit Stufe.
 - Ein Klick auf einen Beruf klappt ihn ein oder aus. Er zeigt, wie viele seiner Hersteller online sind.
-- Suche nach Rezept- oder Gegenstandsnamen. Jeder Treffer zeigt, wer ihn herstellen kann, wer online ist zuerst, und wie viele davon online sind ("3 von 12 online").
+- Suche nach Rezept- oder Gegenstandsnamen. Jeder Treffer zeigt, wer ihn herstellen kann, wer online ist zuerst, und wie viele davon online sind ("3 von 12 online"). Shift-Klick auf einen Rezeptnamen verlinkt das Rezept im Chat.
 - Deine Rezepte werden gelesen, wenn du dein Berufsfenster öffnest. Neue Rezepte kommen automatisch dazu.
 
 ## Twinks
@@ -112,7 +114,7 @@ Ist unter Optionen "Gildennotizen auswerten" eingeschaltet (standardmäßig aus)
 
 ## Schlüssel und Einstimmungen
 
-Obere Schwarzfelsspitze (Siegel des Aufstiegs), Scholomance (Skelettschlüssel) und Onyxia (Drachenfeueramulett), erkannt an erledigten Quests.
+Obere Schwarzfelsspitze (Siegel des Aufstiegs), Scholomance (Skelettschlüssel), Onyxia (Drachenfeueramulett) und das Vord'anaargefängnis in den Tiefengrabhügeln (Brosche der Wächterinnen), erkannt an erledigten Quests. Die Brosche zählt auch, solange sie in Taschen oder Bank liegt.
 
 ## Weltkarte
 
@@ -137,7 +139,7 @@ Jedes Mitglied mit CORE BAKERS speichert die Gildendaten und gibt sie weiter, ih
 
 ## Was geteilt wird
 
-Nur mit deiner Gilde, über den unsichtbaren Addon-Kanal: deine Herstellberufe und Rezepte, deine Schlüssel, eine zufällige Konto-Kennung, die deine Twinks verbindet, und deine Position, solange jemand eine Karte ansieht, auf der du zu sehen bist. Twinks verknüpfen und Position teilen lassen sich unter Optionen abschalten. Verlässt jemand die Gilde, werden seine Daten gelöscht und nicht mehr weitergegeben.
+Nur mit deiner Gilde, über den unsichtbaren Addon-Kanal: deine Herstellberufe und Rezepte, als Schurke dein Schlossknacken, deine Schlüssel, eine zufällige Konto-Kennung, die deine Twinks verbindet, und deine Position, solange jemand eine Karte ansieht, auf der du zu sehen bist. Twinks verknüpfen und Position teilen lassen sich unter Optionen abschalten. Verlässt jemand die Gilde, werden seine Daten gelöscht und nicht mehr weitergegeben.
 
 ## Befehle
 
