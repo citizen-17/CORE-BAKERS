@@ -25,6 +25,13 @@ local function NameLevel(key)
 end
 V.NameLevel = NameLevel
 
+-- Zone of an online member, from the last roster update
+local function Where(key)
+    local m = ns.G.roster[key]
+    if not (m and m.online) then return L["offline"] end
+    return m.zone and m.zone ~= "" and m.zone or L["online"]
+end
+
 local function OnlineFirst(a, b)
     local oa, ob = ns.G.Online(a), ns.G.Online(b)
     if oa ~= ob then return oa end
@@ -110,6 +117,20 @@ function V.MemberLines(key)
     return out
 end
 
+-- /who result line, also from shift-clicking a name in chat: alts get their main
+function V.WhoFilter(_, _, msg, ...)
+    local guild = ns.guild
+    if not guild or ns.inInstance or type(msg) ~= "string" then return false end
+    local name = msg:match("^|Hplayer:([^:|]+)|h")
+    if not name or not msg:find("<" .. guild .. "> - ", 1, true) then return false end
+    local key = C.Key(name)
+    local g = key and ns.G.GroupOf(key)
+    if not g or g.main == key then return false end
+    local add = " (" .. format(L["Twink von %s"], ns.G.ClassName(g.main)) .. ")"
+    if g.note and not g.addon then add = add .. GRAY .. " " .. L["(laut Notiz)"] .. "|r" end
+    return false, msg .. add, ...
+end
+
 -- Right-click on a row opens the whisper window (UI.lua), which skips own characters
 local function Whisperable(keys)
     for _, k in ipairs(keys) do
@@ -134,12 +155,6 @@ local function MemberValue(e, col)
     if col == 1 then return e.key end
     if col == 3 then return e.n or -1 end
     return e.rank or -1
-end
-
-local function RecipeValue(r, col)
-    if col == 1 then return r.name end
-    if col == 2 then return #r.keys end
-    return r.online
 end
 
 -- First four crafters, online first; keys come sorted by name from the recipe index
@@ -172,8 +187,20 @@ local function OnlineCount(keys)
     return n
 end
 
-local function OnlineText(online, total)
-    return (online > 0 and GREEN or GRAY) .. format(L["%d von %d online"], online, total) .. "|r"
+local function RecipeCells(d)
+    local online = OnlineCount(d.keys)
+    return { d.name, CraftersLine(d.keys),
+        (online > 0 and GREEN or GRAY) .. format(L["%d von %d online"], online, #d.keys) .. "|r" }
+end
+
+-- For G.SearchRecipes: by name, or by crafters or online crafters and then online first
+local function RecipeRank(col, desc)
+    local sign = desc and -1 or 1
+    if col == 1 then return function(place) return sign * place end end
+    return function(_, keys)
+        local online = OnlineCount(keys)
+        return sign * (col == 2 and #keys or online) * 2 + (online > 0 and 0 or 1)
+    end
 end
 
 local PLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:14:14|t "
@@ -185,40 +212,78 @@ local function ToggleProf(d)
     ns.UI.Refresh()
 end
 
-local function RecipeTip(tt, d)
-    if not pcall(tt.SetSpellByID, tt, d.id) then tt:AddLine(d.name) end
+local function Remaining(left)
+    if left < 3600 then return format(L["in %d Min."], math.ceil(left / 60)) end
+    return format(L["in %d h"], math.ceil(left / 3600))
+end
+
+-- Other addons add their lines here too
+function V.SpellTip(tt, id)
+    return pcall(tt.SetSpellByID, tt, id)
+end
+
+-- Cooldown recipes list online crafters first, then by ready time; unknown ones last
+local function CrafterLines(tt, d)
     tt:AddLine(" ")
     tt:AddLine(L["Hergestellt von:"], 1, 0.82, 0)
-    local sorted = {}
-    for i, k in ipairs(d.keys) do sorted[i] = k end
-    sort(sorted, OnlineFirst)
+    local group, now = ns.CD_GROUP[d.id], S.Now()
+    local sorted, ready = {}, {}
+    for i, k in ipairs(d.keys) do
+        sorted[i] = k
+        local cd = group and S.Cooldowns(k)
+        if cd and cd[group] then ready[k] = max(cd[group], now) end
+    end
+    sort(sorted, function(a, b)
+        local ra, rb = ready[a] or math.huge, ready[b] or math.huge
+        if ra ~= rb and ns.G.Online(a) == ns.G.Online(b) then return ra < rb end
+        return OnlineFirst(a, b)
+    end)
     for i = 1, math.min(12, #sorted) do
         local k = sorted[i]
-        tt:AddDoubleLine(ns.G.ClassName(k), ns.G.Online(k) and L["online"] or L["offline"],
-            1, 1, 1, ns.G.Online(k) and 0.3 or 0.55, ns.G.Online(k) and 1 or 0.55, ns.G.Online(k) and 0.3 or 0.55)
+        local on = ns.G.Online(k)
+        local text = Where(k)
+        local r, g, b = 0.55, 0.55, 0.55
+        if on then r, g, b = 0.3, 1, 0.3 end
+        if group then -- green only for ready and online
+            local at, state = ready[k], L["bereit"]
+            if not at then
+                state = L["unbekannt"]
+                if on then r, g, b = 1, 1, 1 end
+            elseif at > now then
+                state = Remaining(at - now)
+                if on then r, g, b = 1, 0.82, 0 end
+            end
+            text = state .. ", " .. text
+        end
+        tt:AddDoubleLine(ns.G.ClassName(k), text, 1, 1, 1, r, g, b)
     end
     if #sorted > 12 then tt:AddLine(format(L["und %d weitere"], #sorted - 12), 0.55, 0.55, 0.55) end
     WhisperHint(tt, Whisperable(d.keys))
     tt:AddLine(L["Shift-Klick auf den Namen: im Chat verlinken"], 0.55, 0.55, 0.55)
 end
 
-local function MemberRow(e)
-    local rank, recipes, unread
-    if e.note then
-        rank = GRAY .. L["laut Notiz"] .. "|r"
-        recipes = ""
-    else
-        rank = format("%d/%d", e.rank or 0, e.max or 0)
-        if e.n and e.n > 0 then
-            recipes = format(L["%d Rezepte"], e.n)
-        elseif not e.scanned then
-            recipes = GRAY .. L["Rezepte unbekannt"] .. "|r"
-            unread = true
-        else
-            recipes = ""
-        end
+local function RecipeTip(tt, d)
+    if not V.SpellTip(tt, d.id) then tt:AddLine(d.name) end
+    CrafterLines(tt, d)
+    -- The game fills the tooltip again once item data has loaded, without our lines
+    local info = tt:GetPrimaryTooltipInfo()
+    if not info then return end
+    info.rebuildPostCall = function()
+        CrafterLines(tt, d)
+        tt:Show()
     end
-    return { c = { Name(e.key), rank, recipes }, key = e.key, tip = MemberTip, unread = unread }
+end
+
+local function MemberCells(d)
+    local e, recipes = d.e, ""
+    if e.note then return { Name(e.key), GRAY .. L["laut Notiz"] .. "|r", "" } end
+    if e.n > 0 then
+        recipes = format(L["%d Rezepte"], e.n)
+    elseif not e.scanned then
+        recipes = GRAY .. L["Rezepte unbekannt"] .. "|r"
+        d.unread = true
+    end
+    return { Name(e.key), format("%d/%d", e.rank or 0, e.max or 0), recipes }
 end
 
 local MAX_HITS = 100
@@ -252,6 +317,7 @@ local function Slackers()
     return data
 end
 
+-- Rows have their texts in c or make them with fill once they are on screen
 local function BuildProf(q, col, desc)
     local G = ns.G
     local ix = G.Crafters()
@@ -279,26 +345,18 @@ local function BuildProf(q, col, desc)
                     (online > 0 and GREEN or GRAY) .. format(L["%d online"], online) .. "|r" } }
             if not shut then
                 sort(list, cmp)
-                for _, e in ipairs(list) do data[#data + 1] = MemberRow(e) end
+                for _, e in ipairs(list) do data[#data + 1] = { e = e, key = e.key, fill = MemberCells, tip = MemberTip } end
             end
         end
     end
     if ql then
-        local res, total = G.SearchRecipes(q, not col and MAX_HITS or nil)
+        local res, total = G.SearchRecipes(q, MAX_HITS, col and RecipeRank(col, desc))
         if total > 0 then
-            if col then
-                for _, r in ipairs(res) do
-                    r.online = OnlineCount(r.keys)
-                    r.on, r.nm, r.sv = r.online > 0, r.name, RecipeValue(r, col)
-                end
-                sort(res, cmp)
-            end
             data[#data + 1] = { header = true, c = { accent .. L["Rezepte"] .. "|r", format(L["%d Treffer"], total) } }
             data.links = true
-            for i = 1, math.min(#res, MAX_HITS) do
-                local r = res[i]
-                data[#data + 1] = { c = { r.name, CraftersLine(r.keys), OnlineText(r.online or OnlineCount(r.keys), #r.keys) },
-                    id = r.id, name = r.name, keys = r.keys, tip = RecipeTip }
+            for _, r in ipairs(res) do
+                r.fill, r.tip = RecipeCells, RecipeTip
+                data[#data + 1] = r
             end
             if total > MAX_HITS then
                 data[#data + 1] = { c = { GRAY .. format(L["%d weitere Treffer: Suchbegriff genauer fassen"], total - MAX_HITS) .. "|r" } }
@@ -315,9 +373,7 @@ local function GroupTip(tt, d)
     local g = d.group
     tt:AddLine(ns.G.ClassName(g.main))
     for _, key in ipairs(g.keys) do
-        local m = ns.G.roster[key]
-        local right = ns.G.Online(key) and ((m and m.zone) or L["online"]) or L["offline"]
-        tt:AddDoubleLine(NameLevel(key), right, 1, 1, 1, 0.75, 0.75, 0.75)
+        tt:AddDoubleLine(NameLevel(key), Where(key), 1, 1, 1, 0.75, 0.75, 0.75)
     end
     if g.note then tt:AddLine(L["Teils aus Gildennotizen erkannt."], 0.55, 0.55, 0.55, true) end
     WhisperHint(tt, Whisperable(g.keys))
@@ -380,30 +436,29 @@ local function KeyValue(r, col)
     return (k and S.HasBit(r.mask, k.bit)) and 1 or 0
 end
 
+local function KeyCells(d)
+    local c = { Name(d.key) }
+    for j, k in ipairs(ns.KEY_LIST) do c[j + 1] = S.HasBit(d.mask, k.bit) and READY or (GRAY .. "-|r") end
+    return c
+end
+
 local function BuildKeys(q, col, desc)
     local G = ns.G
     local _, order = G.Roster()
     local ql = q ~= "" and C.Lower(q) or nil
-    local rows, counts = {}, {}
+    local data, counts = {}, {}
     for _, key in ipairs(order) do
         local mask = S.Keys(key)
         if mask and (not ql or C.Lower(key):find(ql, 1, true)) then
-            local r = { key = key, mask = mask, on = G.Online(key) and true or false, nm = key }
+            local r = { key = key, mask = mask, on = G.Online(key) and true or false, nm = key, fill = KeyCells, tip = KeysTip }
             r.sv = col and KeyValue(r, col) or 0
-            rows[#rows + 1] = r
+            data[#data + 1] = r
+            for j, k in ipairs(ns.KEY_LIST) do
+                if S.HasBit(mask, k.bit) then counts[j] = (counts[j] or 0) + 1 end
+            end
         end
     end
-    sort(rows, Order(col, desc))
-    local data = {}
-    for _, r in ipairs(rows) do
-        local c = { Name(r.key) }
-        for j, k in ipairs(ns.KEY_LIST) do
-            local has = S.HasBit(r.mask, k.bit)
-            if has then counts[j] = (counts[j] or 0) + 1 end
-            c[j + 1] = has and READY or (GRAY .. "-|r")
-        end
-        data[#data + 1] = { c = c, key = r.key, mask = r.mask, tip = KeysTip }
-    end
+    sort(data, Order(col, desc))
     if #data == 0 then
         data[1] = { c = { GRAY .. (ql and L["Nichts gefunden."] or L["Noch keine Schlüssel bekannt."]) .. "|r" } }
     end

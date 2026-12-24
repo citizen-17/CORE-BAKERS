@@ -9,7 +9,9 @@ function ns.Print(fmt, ...)
     DEFAULT_CHAT_FRAME:AddMessage("|cffe0a040CORE BAKERS|r: " .. text)
 end
 
-function ns.OnData()
+-- Cooldowns only feed tooltips, which read them on hover
+function ns.OnData(_, sec)
+    if sec == "C" then return end
     ns.G.dataGen = ns.G.dataGen + 1
     ns.UI.MarkDirty()
 end
@@ -84,11 +86,12 @@ local INSTANCE_EVENTS = { "CHAT_MSG_ADDON", "GUILD_ROSTER_UPDATE", "SKILL_LINES_
 local function UpdateInstance()
     local ok, inside = pcall(IsInInstance)
     inside = ok and C.Safe(inside) and true or false
-    if inside == ns.inInstance then return end
+    local was = ns.inInstance
+    if inside == was then return end
     ns.inInstance = inside
     if inside then
-        ns.instanceSince = S.Now()
         for _, e in ipairs(INSTANCE_EVENTS) do frame:UnregisterEvent(e) end
+        ns.Collect.WatchCasts()
         ns.Comm.Pause(true)
         ns.Map.Pause()
         return
@@ -96,22 +99,23 @@ local function UpdateInstance()
     for _, e in ipairs(INSTANCE_EVENTS) do frame:RegisterEvent(e) end
     ns.Map.GroupChanged()
     ns.Comm.Pause(false)
+    ns.Collect.AfterInstance()
     if startLater then -- start as after a login, no catch-up
-        startLater, ns.instanceSince = nil, nil
+        startLater = nil
         ns.G.MarkDirty()
         ns.G.Request()
         if selfTimer then selfTimer:Cancel() end
         selfTimer = C_Timer.NewTimer(20, Ready)
         return
     end
-    if ns.instanceSince then
+    if was then
         ns.G.MarkDirty()
         ns.G.Request()
         ns.Collect.ProfsLater()
         ns.Collect.TabardLater()
         ns.Collect.ScanKeys()
-        ns.Comm.CatchUp(ns.instanceSince - 60)
-        ns.instanceSince = nil
+        ns.Collect.WatchCasts()
+        if ns.Comm.started then ns.Comm.SyncRequest() end
     end
 end
 
@@ -133,6 +137,7 @@ handlers.PLAYER_LOGIN = function()
     C_ChatInfo.RegisterAddonMessagePrefix(ns.PREFIX)
     ns.Map.Init()
     ns.UI.InitCommunities()
+    ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_SYSTEM", ns.Views.WhoFilter)
     for _, e in ipairs({ "PLAYER_GUILD_UPDATE", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
         "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED",
         "QUEST_TURNED_IN", "PLAYER_LEVEL_UP" }) do
@@ -156,8 +161,7 @@ handlers.CHAT_MSG_ADDON = function(prefix, ...) -- other prefixes never reach th
 end
 
 handlers.PLAYER_LOGOUT = function() -- also on /reload
-    local g = ns.guild and S.G()
-    if g then g.synced = S.Now() - 120 end
+    ns.Comm.MarkSynced()
     local ok, lines = pcall(Report)
     if ok and lines then S.db.diag = lines end
 end
@@ -171,6 +175,7 @@ handlers.TRADE_SKILL_SHOW = function()
     ns.Collect.shows = (ns.Collect.shows or 0) + 1
     ns.TradeListen(true)
     ns.Collect.RecipesLater()
+    if ns.inInstance then ns.Collect.WatchCasts() end
 end
 handlers.TRADE_SKILL_DATA_SOURCE_CHANGED = function() -- another profession in the same window
     if not ns.Collect.windowOpen then return end
@@ -181,8 +186,18 @@ handlers.TRADE_SKILL_LIST_UPDATE = function() ns.Collect.RecipesLater() end
 handlers.TRADE_SKILL_CLOSE = function()
     ns.Collect.windowOpen = false
     ns.TradeListen(false)
+    if ns.inInstance then ns.Collect.WatchCasts() end
 end
 handlers.NEW_RECIPE_LEARNED = function(id) ns.Collect.RecipeLearned(id) end
+
+function ns.CastListen(on)
+    if on then
+        frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    else
+        frame:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+    end
+end
+handlers.UNIT_SPELLCAST_SUCCEEDED = function(_, _, id) ns.Collect.Cast(id) end
 handlers.SKILL_LINES_CHANGED = function() ns.Collect.ProfsLater() end
 handlers.QUEST_TURNED_IN = function(questID)
     if ns.KEY_QUEST[C.Safe(questID) or 0] then C_Timer.After(1, ns.Collect.ScanKeys) end
@@ -222,6 +237,8 @@ end
 ns.G.Rebuild = Timed(L["Gildenliste lesen"], ns.G.Rebuild)
 ns.UI.ShowPanel = Timed(L["Seite öffnen"], ns.UI.ShowPanel)
 ns.UI.Refresh = Timed(L["Seite aufbauen"], ns.UI.Refresh)
+ns.UI.RowTip = Timed(L["Tooltip gesamt"], ns.UI.RowTip)
+ns.Views.SpellTip = Timed(L["Tooltip: Spiel und andere Addons"], ns.Views.SpellTip)
 ns.Map.Refresh = Timed(L["Karte zeichnen"], ns.Map.Refresh)
 ns.Comm.OnMessage = Timed(L["Addon-Nachricht"], ns.Comm.OnMessage)
 ns.Collect.ScanProfs = Timed(L["Berufe lesen"], ns.Collect.ScanProfs)
@@ -279,6 +296,13 @@ Report = function(fresh) -- fresh: reread the roster, not at logout
             t.worn and L["sichtbar"] or L["nicht sichtbar"], tostring(t.id),
             string.format(L["Aussehen %s von Item %s"], tostring(t.look), tostring(t.src)), L["ausgeblendet"],
             t.hidden and L["ja"] or L["nein"]) or "-")
+        local cds, now = {}, S.Now()
+        for grp, at in pairs(c.cd or {}) do
+            cds[#cds + 1] = string.format("%d %s", grp, at <= now and L["bereit"] or string.format("%.1f h", (at - now) / 3600))
+        end
+        table.sort(cds)
+        add("  %s: %s | Rev C: %d | %s: %s", L["Abklingzeiten"], #cds > 0 and table.concat(cds, ", ") or "-", c.cr or 0,
+            L["Zauber beobachtet"], Yes(ns.Collect.watching))
     end
     local ls = ns.Collect.lastScan
     add("  %s: %d | %s: %s", L["Berufsfenster geöffnet seit /reload"], ns.Collect.shows or 0, L["letztes Rezeptlesen"],

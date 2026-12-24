@@ -2,6 +2,16 @@
 
 *Deutsche Fassung weiter unten.*
 
+## 1.0.0
+
+- Recipe search: for transmutes and Mooncloth the tooltip shows for each crafter whether the cooldown is ready or how long it has left. Crafters need 1.0.0 and must open their profession window once.
+- Recipe search: the tooltip shows which zone the online crafters are in.
+- Alts: Shift-clicking a name in chat (/who) also names the main of an alt.
+- Less work while the page is open: a new recipe of a member no longer rebuilds the whole recipe search.
+- Fixed: changes of other members could be missing, for example after logging in while most of the guild is in a raid, or if they were made inside an instance or right before logging out. After the update the addon asks for all data once more.
+- Fixed: when hovering over a recipe in the search for the first time, the list of crafters could disappear.
+- Fixed: after a quick switch between two profession windows, recipes could end up in the wrong profession. Opening the profession window with 1.0.0 corrects it.
+
 ## 0.3.3
 
 - Professions: Lockpicking of rogues, with skill level, as its own list.
@@ -72,6 +82,16 @@ First public version.
 ---
 
 # Changelog (Deutsch)
+
+## 1.0.0
+
+- Rezeptsuche: Bei Transmutationen und Mondstoff zeigt der Tooltip für jeden Hersteller, ob die Abklingzeit bereit ist oder wie lange sie noch läuft. Hersteller brauchen 1.0.0 und müssen ihr Berufsfenster einmal öffnen.
+- Rezeptsuche: Der Tooltip zeigt, in welcher Zone die Hersteller sind, die gerade online sind.
+- Twinks: Shift-Klick auf einen Namen im Chat (/who) nennt bei einem Twink auch den Main.
+- Weniger Rechenzeit bei offener Seite: Ein neues Rezept eines Mitglieds baut nicht mehr die ganze Rezeptsuche neu auf.
+- Behoben: Änderungen anderer Mitglieder konnten fehlen, etwa nach einem Login, während die meisten im Raid sind, oder wenn sie in einer Instanz oder kurz vor dem Ausloggen entstanden sind. Nach dem Update fragt das Addon alle Daten einmal neu ab.
+- Behoben: Beim ersten Überfahren eines Rezepts in der Suche konnte die Liste der Hersteller verschwinden.
+- Behoben: Nach einem schnellen Wechsel zwischen zwei Berufsfenstern konnten Rezepte im falschen Beruf landen. Das Öffnen des Berufsfensters mit 1.0.0 korrigiert das.
 
 ## 0.3.3
 

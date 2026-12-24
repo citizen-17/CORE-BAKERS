@@ -11,7 +11,7 @@ local byte = string.byte
 local tinsert, tremove, concat = table.insert, table.remove, table.concat
 
 -- Addon messages, all on GUILD:
--- H<proto><session>;<version>;<name>:<P rev><K rev><M rev>;... hello
+-- H<proto><session>;<version>;<name>:<P rev><K rev><M rev>;...#<C rev>... hello, one C rev per name after the #
 -- S<since> asks for changes since then
 -- N<name>:<sections> asks for sections, e.g. "PK"
 -- D<id><part><parts><piece> data; joined pieces are <name>:<section><rev><payload>
@@ -22,8 +22,8 @@ local BURST, RATE = 6, 1
 local PIECE = 240 -- messages hold at most 255 bytes
 local SEEN_FOR = 20
 local MAX_RELAY = 1500
-local HELPERS = 3
 local FULL_QUIET = 90
+local SECTION = "[" .. concat(S.SECS) .. "]"
 
 local qHi, qMid, qLo = {}, {}, {} -- positions, sync, data
 local tokens, lastFill = BURST, 0
@@ -34,6 +34,7 @@ local seen = {} -- key .. sec -> { rev, time }
 local partial = {}
 local needs = {}
 local wanted, wantedTimer = {}, nil
+local asked, heard -- time of the last request for changes, someone else heard since
 local stats = { sentN = 0, sentB = 0, recvN = 0, recvB = 0, drop = 0, sentT = {}, recvT = {} }
 M.stats = stats
 M.online = {} -- key -> last time this addon user was heard of
@@ -79,13 +80,6 @@ local function SendRaw(msg)
     return false
 end
 
--- Sent by someone in the last SEEN_FOR seconds, or since the request came in (after)
-local function Fresh(key, sec, rev, after)
-    local s = seen[key .. sec]
-    if s == nil or s[1] < rev then return false end
-    return GetTime() - s[2] < SEEN_FOR or (after ~= nil and s[2] >= after)
-end
-
 local function MarkSeen(key, sec, rev)
     local k = key .. sec
     local s = seen[k]
@@ -96,12 +90,18 @@ local function MarkSeen(key, sec, rev)
     end
 end
 
+-- When someone last sent this revision or a newer one
+local function SentAt(key, sec, rev)
+    local s = seen[key .. sec]
+    return s and s[1] >= rev and s[2] or 0
+end
+
 local function Chunks(job)
     local rev, payload = S.Section(job.key, job.sec)
     if not rev or not payload then return nil end
-    if job.since and rev <= job.since then return nil end
-    if not job.force and Fresh(job.key, job.sec, rev, job.after) then return nil end
+    if job.after and SentAt(job.key, job.sec, rev) >= job.after then return nil end
     MarkSeen(job.key, job.sec, rev)
+    S.Sent(job.key, job.sec, rev)
     local t = { job.key, ":", job.sec }
     C.Put(t, rev)
     t[#t + 1] = payload
@@ -187,9 +187,10 @@ function M.Mid(msg)
     Schedule(0)
 end
 
-local function QueueJob(job)
+-- after: time of the request this answers, dropped if someone else sends the section first
+local function QueueJob(key, sec, after)
     if not ns.guild then return end
-    qLo[#qLo + 1] = job
+    qLo[#qLo + 1] = { key = key, sec = sec, after = after }
     Schedule(0)
 end
 
@@ -203,27 +204,49 @@ function M.Lock()
 end
 
 function M.Broadcast(key, sec)
-    QueueJob({ key = key, sec = sec, force = true })
+    QueueJob(key, sec)
 end
 
 function M.QueueSize()
     return #qHi + #qMid + #qLo
 end
 
+local function Ask(since)
+    asked, heard = GetTime(), false
+    M.Mid("S" .. C.Num(since))
+end
+
+-- At logout and before instances. While the last request may be unanswered, g.synced stays
+-- as it is, so the next request covers that time too.
+function M.MarkSynced()
+    local g = S.G()
+    if g and asked and heard and GetTime() - asked > 30 then g.synced = S.Now() - 120 end
+    asked = nil
+end
+
 function M.Pause(on)
-    M.paused = on and true or false
-    if not M.paused and HasWork() then Schedule(1) end
+    M.paused = on
+    if on then
+        M.MarkSynced()
+        for i = #qLo, 1, -1 do -- others answer the open requests
+            if type(qLo[i]) == "table" and qLo[i].after then tremove(qLo, i) end
+        end
+    elseif HasWork() then
+        Schedule(1)
+    end
 end
 
-function M.CatchUp(since)
-    if not M.started or not ns.guild then return end
-    M.Mid("S" .. C.Num(max(0, since)))
-end
-
+-- Older clients stop reading at the #, which has no colon
 function M.Hello()
     if not ns.guild or not ns.me then return end
     local head = "H" .. C.Num(ns.PROTO) .. session .. ";" .. ns.VERSION .. ";"
-    local parts, size = {}, #head
+    local parts, crevs, size, anyC = {}, {}, #head + 1, false
+    local function flush()
+        M.Mid(head .. concat(parts) .. (anyC and ("#" .. concat(crevs)) or ""))
+        wipe(parts)
+        wipe(crevs)
+        size, anyC = #head + 1, false
+    end
     for _, key in ipairs(S.PublishedKeys()) do
         local t = { key, ":" }
         C.Put(t, S.RevOf(key, "P"))
@@ -231,15 +254,15 @@ function M.Hello()
         C.Put(t, S.RevOf(key, "M"))
         t[#t + 1] = ";"
         local e = concat(t)
-        if size + #e > 250 and #parts > 0 then
-            M.Mid(head .. concat(parts))
-            wipe(parts)
-            size = #head
-        end
+        local cr = S.RevOf(key, "C")
+        local ce = C.Num(cr)
+        if size + #e + #ce > 250 and #parts > 0 then flush() end
         parts[#parts + 1] = e
-        size = size + #e
+        crevs[#crevs + 1] = ce
+        if cr > 0 then anyC = true end
+        size = size + #e + #ce
     end
-    M.Mid(head .. concat(parts))
+    flush()
 end
 
 -- Initial sync is complete when data came in, followed by FULL_QUIET seconds of silence
@@ -251,7 +274,7 @@ local function WatchFull()
     fullWatch = true
     local function check()
         local g = S.G()
-        if not g then fullWatch = nil return end
+        if not g or M.paused then fullWatch = nil return end -- nothing is heard in instances
         local now = GetTime()
         if M.fullGot > 0 and now - (M.lastData or startedAt) >= FULL_QUIET then
             g.full, g.synced = true, askedAt - 120
@@ -271,9 +294,9 @@ function M.SyncRequest()
     local g = S.G()
     if not g then return end
     if g.full then
-        M.Mid("S" .. C.Num(g.synced or 0))
+        Ask(g.synced or 0)
     else
-        M.Mid("S" .. C.Num(0))
+        Ask(0)
         WatchFull()
     end
 end
@@ -309,7 +332,7 @@ function M.Start()
 end
 
 function M.Reset()
-    M.started = false
+    M.started, asked = false, nil
     wipe(qHi); wipe(qMid); wipe(qLo)
     wipe(partial); wipe(needs); wipe(wanted); wipe(M.online)
 end
@@ -365,7 +388,18 @@ local function OnHello(text, sender, isSelf)
     local senderKey = C.Key(sender)
     if senderKey then M.online[senderKey] = now end
     local p = vEnd + 1
+    local keys, n = {}, 0
     while p <= #text do
+        if text:sub(p, p) == "#" then
+            p = p + 1
+            for i = 1, n do
+                local cr
+                cr, p = C.Get(text, p)
+                if not cr then return end
+                if keys[i] and cr > S.RevOf(keys[i], "C") then M.Need(keys[i], "C") end
+            end
+            return
+        end
         local colon = text:find(":", p, true)
         if not colon then return end
         local key = C.Key(text:sub(p, colon - 1))
@@ -375,7 +409,9 @@ local function OnHello(text, sender, isSelf)
         mr, q = C.Get(text, q)
         if not mr or text:sub(q, q) ~= ";" then return end
         p = q + 1
+        n = n + 1
         if key and not S.OwnInGuild(key) then
+            keys[n] = key
             M.online[key] = now
             local want = ""
             if pr > S.RevOf(key, "P") then want = want .. "P" end
@@ -390,7 +426,7 @@ local function FlushWanted()
     wantedTimer = nil
     for key, secs in pairs(wanted) do
         if S.OwnInGuild(key) then
-            for sec in pairs(secs) do QueueJob({ key = key, sec = sec, force = true }) end
+            for sec in pairs(secs) do QueueJob(key, sec) end
         end
     end
     wipe(wanted)
@@ -406,7 +442,7 @@ local function OnNeed(text, _, isSelf)
     if S.OwnInGuild(key) then
         if not S.opt.shareAlts and key ~= ns.me then return end
         local w = wanted[key] or {}
-        for sec in secs:gmatch("[PKM]") do w[sec] = true end
+        for sec in secs:gmatch(SECTION) do w[sec] = true end
         wanted[key] = w
         if not wantedTimer then
             wantedTimer = true
@@ -438,57 +474,60 @@ local function Hash(s)
     return h
 end
 
--- Rendezvous hash: every client picks the same HELPERS members to answer
-local function IsHelper(reqKey)
-    if not ns.me then return false end
+-- Rendezvous hash: every client ranks the members the same way. They answer in that order,
+-- because most of them may be in an instance.
+local function Rank(reqKey)
     local mine, better = Hash(ns.me .. reqKey), 0
     for key, m in pairs(ns.G.Roster()) do
         if m.online and key ~= ns.me and key ~= reqKey and (S.HasData(key) or M.online[key])
             and Hash(key .. reqKey) > mine then
             better = better + 1
-            if better >= HELPERS then return false end
         end
     end
-    return true
+    return better
+end
+
+-- Members whose data we pass on, except for the characters of whoever asks
+local function Others(reqKey)
+    local g, keys = S.G(), {}
+    if not g then return keys end
+    local acct = S.Acct(reqKey)
+    local roster, check = ns.G.Roster(), ns.G.complete
+    for key in pairs(g.m) do
+        if key ~= reqKey and not (acct and S.Acct(key) == acct) and (not check or roster[key]) then
+            keys[#keys + 1] = key
+        end
+    end
+    return keys
+end
+
+-- Sends what changed since then, except for what someone has sent after the request. What was sent
+-- shortly before the request follows later, because several members may ask for it.
+local function Answer(keys, since, after)
+    if M.paused then return end
+    local now, jobs, later = GetTime(), {}, {}
+    for _, key in ipairs(keys) do
+        local wait
+        for _, sec in ipairs(S.SECS) do
+            local rev = S.RevOf(key, sec)
+            local at = rev > since and SentAt(key, sec, rev)
+            if at and at < after then
+                if now - at < SEEN_FOR then wait = true else jobs[#jobs + 1] = { key, sec } end
+            end
+        end
+        if wait then later[#later + 1] = key end
+    end
+    Shuffle(jobs)
+    for i = 1, min(#jobs, MAX_RELAY) do QueueJob(jobs[i][1], jobs[i][2], after) end
+    if later[1] then C_Timer.After(SEEN_FOR, function() Answer(later, since, after) end) end
 end
 
 local function OnSync(text, sender, isSelf)
-    if isSelf then return end
-    local since = C.Get(text, 2)
-    if not since then return end
-    local reqKey = C.Key(sender)
-    local reqAcct = reqKey and S.Acct(reqKey)
-    local after = GetTime()
-    local own, relay = {}, {}
-    for _, key in ipairs(S.PublishedKeys()) do
-        for _, sec in ipairs(S.SECS) do
-            if S.RevOf(key, sec) > since then own[#own + 1] = { key = key, sec = sec, since = since, after = after } end
-        end
-    end
-    local g = S.G()
-    if g and reqKey and IsHelper(reqKey) then
-        local roster, check = ns.G.Roster(), ns.G.complete
-        for key, m in pairs(g.m) do
-            if key ~= reqKey and not (reqAcct and S.Acct(key) == reqAcct) and (not check or roster[key]) then
-                for _, sec in ipairs(S.SECS) do
-                    local r = m[sec .. "r"]
-                    if r and r > since then relay[#relay + 1] = { key = key, sec = sec, since = since, after = after } end
-                end
-            end
-        end
-    end
-    if #own > 0 then
-        C_Timer.After(0.2 + random() * 1.3, function()
-            for _, j in ipairs(own) do QueueJob(j) end
-        end)
-    end
-    if #relay > 0 then
-        Shuffle(relay)
-        for i = #relay, MAX_RELAY + 1, -1 do relay[i] = nil end
-        C_Timer.After(3 + random() * 5, function()
-            for _, j in ipairs(relay) do QueueJob(j) end
-        end)
-    end
+    if isSelf or not ns.me then return end
+    local since, reqKey, after = C.Get(text, 2), C.Key(sender), GetTime()
+    if not since or not reqKey then return end
+    C_Timer.After(0.2 + random() * 1.3, function() Answer(S.PublishedKeys(), since, after) end)
+    C_Timer.After(3 + Rank(reqKey) * 2 + random(), function() Answer(Others(reqKey), since, after) end)
 end
 
 local function Complete(full)
@@ -496,10 +535,9 @@ local function Complete(full)
     if not colon or colon < 2 then return end
     local key = C.Key(full:sub(1, colon - 1))
     local sec = full:sub(colon + 1, colon + 1)
-    if not key or (sec ~= "P" and sec ~= "K" and sec ~= "M") then return end
+    if not key or not sec:find(SECTION) then return end
     local rev, pos = C.Get(full, colon + 2)
     if not rev then return end
-    MarkSeen(key, sec, rev)
     M.lastData, M.fullGot = GetTime(), (M.fullGot or 0) + 1
     if S.OwnInGuild(key) then return end
     if needs[key] then
@@ -516,7 +554,6 @@ local function OnData(text, sender, isSelf)
     n, p = C.Get(text, p)
     if not (id and i and n) or i < 1 or i > n or n > 60 or isSelf then return end
     local piece = text:sub(p)
-    if n == 1 then return Complete(piece) end
     -- The first part names the section: mark it seen so others skip it
     if i == 1 then
         local colon = piece:find(":", 1, true)
@@ -526,6 +563,7 @@ local function OnData(text, sender, isSelf)
             if key and rev then MarkSeen(key, piece:sub(colon + 1, colon + 1), rev) end
         end
     end
+    if n == 1 then return Complete(piece) end
     local now = GetTime()
     local bySender = partial[sender]
     if not bySender then
@@ -566,6 +604,7 @@ function M.OnMessage(prefix, text, channel, sender)
     local isSelf = (M.selfSender ~= nil and sender == M.selfSender) or (ns.me ~= nil and senderKey == ns.me)
     local kind = text:sub(1, 1)
     if not isSelf then
+        heard = true
         stats.recvN = stats.recvN + 1
         stats.recvB = stats.recvB + #text
         stats.recvT[kind] = (stats.recvT[kind] or 0) + 1

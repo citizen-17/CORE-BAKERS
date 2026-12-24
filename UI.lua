@@ -28,13 +28,15 @@ local layoutView
 
 local function CF() return CommunitiesFrame end
 
+function U.RowTip(row, d)
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    d.tip(GameTooltip, d)
+    GameTooltip:Show()
+end
+
 local function RowEnter(row)
     local d = row.d
-    if d and d.tip then
-        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-        d.tip(GameTooltip, d)
-        GameTooltip:Show()
-    end
+    if d and d.tip then U.RowTip(row, d) end
 end
 
 local function HideTip() GameTooltip:Hide() end
@@ -335,6 +337,7 @@ local function NewList(parent)
             local row, d = self.rows[i], self.data[self.offset + i]
             if d then
                 row.d = d
+                d.c = d.c or d.fill(d)
                 for c = 1, MAXCOLS do row.cols[c]:SetText(d.c[c] or "") end
                 row.hit:SetText(fill and d.id and format(LINK, d.id, fill) or "")
                 row.bg:SetShown(d.header and true or false)

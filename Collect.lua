@@ -6,10 +6,11 @@ local C, S, L = ns.C, ns.S, ns.L
 local K = {}
 ns.Collect = K
 
-local abs = math.abs
+local abs, floor, max = math.abs, math.floor, math.max
 local pending, sendTimer = {}, nil
 local scanTimer
 local profTimer
+local checked = {}
 
 local function Me()
     return ns.me and S.Char(ns.me)
@@ -17,31 +18,34 @@ end
 
 local function Send()
     sendTimer = nil
+    if ns.inInstance then return end -- see K.AfterInstance
     if ns.guild and ns.me and S.OwnInGuild(ns.me) then
         for sec in pairs(pending) do ns.Comm.Broadcast(ns.me, sec) end
     end
     wipe(pending)
 end
 
+local function SendLater()
+    if sendTimer then return end
+    sendTimer = true
+    C_Timer.After(10, Send)
+end
+
 function K.Changed(sec, significant)
     local c = Me()
     if not c then return end
-    if sec == "P" then
-        c.pr = S.Bump(c.pr)
-        if significant then
-            for _, p in pairs(c.prof) do p.sent = p.rank end
-        end
-    elseif sec == "K" then
-        c.kr = S.Bump(c.kr)
-    end
+    S.Touch(c, sec)
     ns.OnData(ns.me, sec)
-    if significant then
-        pending[sec] = true
-        if not sendTimer then
-            sendTimer = true
-            C_Timer.After(10, Send)
-        end
+    if not significant then return end
+    if sec == "P" then
+        for _, p in pairs(c.prof) do p.sent = p.rank end
     end
+    pending[sec] = true
+    SendLater()
+end
+
+function K.AfterInstance()
+    if next(pending) then SendLater() end
 end
 
 function K.ScanMeta()
@@ -128,6 +132,45 @@ local function Flag(fn)
     return ok and C.Safe(r) == true
 end
 
+-- c.cd[group] = ready time in seconds since ns.EPOCH, 0 = ready
+local function SetReady(c, group, at)
+    if not c.cd then c.cd = {} end
+    local old, now = c.cd[group], S.Now()
+    if old and (old <= now and at <= now or abs(old - at) <= 60) then return false end
+    c.cd[group] = at
+    return true
+end
+
+-- The longest time left among the known recipes counts for the group
+local function ReadCooldowns(c, p, line, api)
+    local changed = false
+    for g, e in ipairs(ns.COOLDOWNS) do
+        local longest
+        if e.line == line then
+            for id in pairs(e.spells) do
+                if p.r[id] then
+                    local ok, left = pcall(api.GetRecipeCooldown, id)
+                    if ok and (left == nil or type(C.Safe(left)) == "number") then
+                        longest = max(longest or 0, left or 0)
+                    end
+                end
+            end
+        end
+        if longest and SetReady(c, g, longest > 0 and S.Now() + floor(longest + 0.5) or 0) then changed = true end
+    end
+    if changed then K.Changed("C", true) end
+end
+
+local function RecipeLines(id)
+    local ok, info = pcall(C_TradeSkillUI.GetProfessionInfoByRecipeID, id)
+    if ok and type(info) == "table" then return C.Safe(info.professionID), C.Safe(info.parentProfessionID) end
+end
+
+local function Foreign(id, line)
+    local a, b = RecipeLines(id)
+    return type(a) == "number" and a > 0 and a ~= line and b ~= line
+end
+
 function K.ScanRecipes()
     local c, api = Me(), C_TradeSkillUI
     local scan = { why = "ok" }
@@ -157,19 +200,40 @@ function K.ScanRecipes()
     if not okR or type(ids) ~= "table" then scan.why = L["keine Rezeptliste"] return end
     if #ids > 0 then ns.TradeListen(false) end
     local p = c.prof[line]
-    local added = 0
+    local added, own, foreign = 0, false, false
     -- Only add: the window's filters hide recipes, and learned ones never go away
     for _, id in ipairs(ids) do
         id = C.Safe(id)
-        if type(id) == "number" and not p.r[id] and C.Safe(IsPlayerSpell(id)) == true then
-            p.r[id] = true
-            added = added + 1
+        if id and p.r[id] then
+            own = true
+        elseif type(id) == "number" and C.Safe(IsPlayerSpell(id)) == true then
+            if Foreign(id, line) then
+                foreign = true
+            else
+                p.r[id] = true
+                added = added + 1
+            end
         end
     end
-    local first = not p.scanned
+    if foreign and not own and added == 0 then -- right after a switch, still the list of the last profession
+        scan.why = L["Liste noch vom vorigen Beruf"]
+        K.RecipesLater()
+        return
+    end
+    local changed = added > 0 or not p.scanned
     p.scanned = true
     scan.total, scan.added = #ids, added
-    if added > 0 or first then K.Changed("P", true) end
+    if not checked[line] then -- up to 0.3.3 recipes could end up in another profession
+        checked[line] = true
+        for id in pairs(p.r) do
+            if Foreign(id, line) then
+                p.r[id] = nil
+                changed = true
+            end
+        end
+    end
+    if changed then K.Changed("P", true) end
+    if #ids > 0 then ReadCooldowns(c, p, line, api) end
 end
 
 function K.RecipesLater()
@@ -185,12 +249,9 @@ function K.RecipeLearned(id)
     local c = Me()
     id = C.Safe(id)
     if not c or type(id) ~= "number" then return end
-    local line
-    local ok, info = pcall(C_TradeSkillUI.GetProfessionInfoByRecipeID, id)
-    if ok and type(info) == "table" then
-        local a, b = C.Safe(info.professionID), C.Safe(info.parentProfessionID)
-        if a and c.prof[a] then line = a elseif b and c.prof[b] then line = b end
-    end
+    if ns.CD_GROUP[id] and not K.watching then K.WatchCasts() end
+    local a, b = RecipeLines(id)
+    local line = a and c.prof[a] and a or b and c.prof[b] and b
     if not line then
         if K.windowOpen then K.RecipesLater() end
         return
@@ -200,6 +261,29 @@ function K.RecipeLearned(id)
         p.r[id] = true
         K.Changed("P", true)
     end
+end
+
+-- A cast starts the cooldown of its group
+function K.Cast(id)
+    id = C.Safe(id)
+    local g = id and ns.CD_GROUP[id]
+    local c = g and Me()
+    if c and SetReady(c, g, S.Now() + ns.COOLDOWNS[g].spells[id]) then K.Changed("C", true) end
+end
+
+-- Only characters with a cooldown recipe watch their casts, in instances only while the window is open
+function K.WatchCasts()
+    local on = false
+    if not ns.inInstance or K.windowOpen then
+        for id in pairs(ns.CD_GROUP) do
+            if C.Safe(IsPlayerSpell(id)) == true then
+                on = true
+                break
+            end
+        end
+    end
+    K.watching = on
+    ns.CastListen(on)
 end
 
 local function HasKey(k)
@@ -287,6 +371,7 @@ function K.ScanAll()
     K.ScanProfs()
     K.ScanKeys()
     K.ScanTabard()
+    K.WatchCasts()
 end
 
 function K.SetMain(key)

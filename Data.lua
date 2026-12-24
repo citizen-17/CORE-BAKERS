@@ -31,6 +31,22 @@ for i, k in ipairs(ns.KEYS) do
 end
 ns.TABARD_BIT = 20 -- K section: bit 20 = tabard state known, bit 21 = guild tabard shown
 
+-- Recipe cooldowns in seconds by spell. The spells of a group share one, the last cast sets its length.
+-- The position is the group in the C section: only append.
+ns.COOLDOWNS = {
+    { line = 171, spells = { -- transmutes, spell category 310
+        [17187] = 169200, [1317279] = 169200, -- Arcanite, Legionite
+        [17559] = 82800, [17560] = 82800, [17561] = 82800, [17562] = 82800, -- essences
+        [17563] = 82800, [17564] = 82800, [17565] = 82800, [17566] = 82800,
+        [22430] = 7200, [25146] = 600, -- Refined Scale of Onyxia, Elemental Fire
+    } },
+    { line = 197, spells = { [18560] = 342000 } }, -- Mooncloth
+}
+ns.CD_GROUP = {}
+for i, e in ipairs(ns.COOLDOWNS) do
+    for id in pairs(e.spells) do ns.CD_GROUP[id] = i end
+end
+
 -- Crafting professions and Lockpicking by skill line ID
 ns.LOCKPICKING = 633
 ns.PROF_NAME = {

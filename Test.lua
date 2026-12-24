@@ -58,6 +58,28 @@ local function Pick(pool, n)
     return out
 end
 
+-- High crafters know all recipes of a cooldown group, with a random ready time
+local function AddCooldowns(profs, now)
+    local cd, any = {}, false
+    for _, p in ipairs(profs) do
+        for g, e in ipairs(ns.COOLDOWNS) do
+            if e.line == p.line and p.rank >= 250 then
+                local have, longest = {}, 0
+                for _, id in ipairs(p.ids) do have[id] = true end
+                for id, sec in pairs(e.spells) do
+                    if not have[id] then p.ids[#p.ids + 1] = id end
+                    longest = max(longest, sec)
+                end
+                sort(p.ids)
+                local r = random()
+                cd[g] = r < 0.4 and 0 or r < 0.6 and now - random(60, 86400) or now + random(300, longest)
+                any = true
+            end
+        end
+    end
+    return any and cd or nil
+end
+
 local function MakeData()
     local pools, crafts = {}, {}
     for _, line in ipairs(ns.PROF_ORDER) do
@@ -92,8 +114,9 @@ local function MakeData()
             end
             local t = random() -- tabard: 60 % shown, 25 % slackers, 15 % unknown
             if t < 0.85 then mask = mask + 2 ^ ns.TABARD_BIT + (t < 0.6 and 2 ^ (ns.TABARD_BIT + 1) or 0) end
+            local cd = AddCooldowns(profs, now)
             data[members[j]] = { P = S.EncodeP(profs), Pr = now, K = S.EncodeK(mask), Kr = now,
-                M = S.EncodeM(acct, main), Mr = now }
+                M = S.EncodeM(acct, main), Mr = now, C = cd and S.EncodeC(cd), Cr = cd and now }
         end
         i = i + size
     end

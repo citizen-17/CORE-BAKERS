@@ -373,50 +373,101 @@ end
 
 local function ByName(a, b) return names[a] < names[b] end
 
--- Built on the first search: recipe ID -> sorted crafters, plus the named recipe IDs sorted by name
-local recipes, recipeIds, recipesKey = {}, {}, nil
+-- Recipe ID -> crafters, plus the named recipe IDs, both sorted by name. Built on the first search,
+-- later only the members whose recipes changed are updated.
+local recipes, recipeIds, listed, recipesKey = {}, {}, {}, nil
+
+local function IdSet(list)
+    local set = {}
+    for _, p in ipairs(list or {}) do
+        if ns.PROF_NAME[p.line] then
+            for _, id in ipairs(p.ids) do set[id] = true end
+        end
+    end
+    return set
+end
+
+-- True if a recipe got its first crafter or lost its last one
+local function UpdateCrafter(key, list)
+    local old, new, changed = IdSet(listed[key]), IdSet(list), false
+    for id in pairs(old) do
+        if not new[id] then
+            local r = recipes[id]
+            for i = 1, #r do
+                if r[i] == key then
+                    table.remove(r, i)
+                    break
+                end
+            end
+            if #r == 0 then
+                recipes[id] = nil
+                changed = true
+            end
+        end
+    end
+    for id in pairs(new) do
+        if not old[id] then
+            local r = recipes[id]
+            if not r then
+                r = {}
+                recipes[id] = r
+                changed = true
+            end
+            local i = #r + 1
+            while i > 1 and r[i - 1] > key do i = i - 1 end
+            table.insert(r, i, key)
+        end
+    end
+    listed[key] = list
+    return changed
+end
 
 local function RecipeIndex()
     G.Roster()
     local k = gen .. ":" .. G.dataGen
     if recipesKey == k then return recipes, recipeIds end
     recipesKey = k
-    local byRecipe = {}
+    local todo, changed = {}, false
     for _, key in ipairs(order) do
-        local list = S.Profs(key)
-        if list then
-            for _, p in ipairs(list) do
-                if ns.PROF_NAME[p.line] then
-                    for _, id in ipairs(p.ids) do
-                        local r = byRecipe[id]
-                        if not r then r = {}; byRecipe[id] = r end
-                        r[#r + 1] = key
-                    end
-                end
-            end
+        if S.Profs(key) ~= listed[key] then todo[#todo + 1] = key end
+    end
+    for key in pairs(listed) do
+        if not roster[key] then todo[#todo + 1] = key end
+    end
+    sort(todo) -- the first build then only appends
+    for _, key in ipairs(todo) do
+        if UpdateCrafter(key, roster[key] and S.Profs(key) or nil) then changed = true end
+    end
+    if changed then
+        wipe(recipeIds)
+        for id in pairs(recipes) do
+            G.RecipeName(id)
+            if names[id] then recipeIds[#recipeIds + 1] = id end
         end
+        sort(recipeIds, ByName)
     end
-    local ids = {}
-    for id, r in pairs(byRecipe) do
-        sort(r)
-        G.RecipeName(id)
-        if names[id] then ids[#ids + 1] = id end
-    end
-    sort(ids, ByName)
-    recipes, recipeIds = byRecipe, ids
     return recipes, recipeIds
 end
 
--- Returns the hits in name order, at most limit of them, and the total
-function G.SearchRecipes(query, limit)
+local PLACES = 2 ^ 20 -- more than there are recipes
+
+-- Returns at most limit hits and the total, in name order or by rank(place by name, crafters), lowest first.
+-- Rank and place share one number, sorting numbers needs no Lua function.
+function G.SearchRecipes(query, limit, rank)
     local byRecipe, ids = RecipeIndex()
     local q = C.Lower(query)
-    local out, total = {}, 0
-    for _, id in ipairs(ids) do
+    local hits, total = {}, 0
+    for i, id in ipairs(ids) do
         if lower[id]:find(q, 1, true) then
             total = total + 1
-            if not limit or total <= limit then out[total] = { id = id, name = names[id], keys = byRecipe[id] } end
+            hits[total] = rank and rank(i, byRecipe[id]) * PLACES + i or i
         end
+    end
+    if rank then sort(hits) end
+    local out = {}
+    for n = 1, math.min(total, limit) do
+        local id = ids[hits[n] % PLACES]
+        out[n] = { id = id, name = names[id], keys = byRecipe[id] }
     end
     return out, total
 end
