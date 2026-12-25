@@ -8,7 +8,7 @@ Guild addon for World of Warcraft: Forever. It adds a tab to the Guild & Communi
 
 ## Where to find it
 
-Open the Guild & Communities window and select your guild. The bread tab on the right, below Blizzard's tabs, opens the addon. `/baker` opens it directly.
+Open the Guild & Communities window and select your guild. The tab with the bread icon on the right side of the window opens the addon. `/baker` opens it directly.
 
 Click a column heading to sort by it. A second click reverses the order, a third one sorts online members first again. Each page keeps its sort order. Headings and highlights use the color of your guild tabard.
 
@@ -20,18 +20,18 @@ Right-click a name to whisper that player in a small window. Right-click a recip
 - Lockpicking of your guild's rogues, with skill level.
 - Click a profession to collapse or expand it. It shows how many of its crafters are online.
 - Search by recipe or item name. Each match shows who can craft it, online members first, and how many of them are online ("3 of 12 online"). The tooltip shows which zone they are in. Shift-click a recipe name to link it in chat.
-- Cooldowns of transmutes and Mooncloth: the recipe's tooltip shows for each crafter whether it is ready or how long it takes ("in 14 h"). "unknown" means that the crafter has not opened their profession window with CORE BAKERS 1.0.0 or later yet.
+- Cooldowns of transmutes and Mooncloth: the recipe's tooltip shows for each crafter whether it is ready or how long is left ("in 14 h"). "unknown" means that the crafter has not opened their profession window with CORE BAKERS 1.0.0 or later yet.
 - Your recipes are read when you open your profession window. New recipes are added automatically.
 
 ## Alts
 
 - Characters of the same WoW account are grouped into main and alts once each of them has been logged in with CORE BAKERS.
-- Pick your main under Options. Otherwise the highest level is the main, but never a character with the guild rank "Twink" or "Alt".
+- Pick your main under Options. Otherwise the highest level is the main, but never a character with the guild rank "Alt" or "Alts".
 - Shift-click a name in chat (or use /who): for an alt, the result line also names the main.
 
 ## Guild notes
 
-With "Read guild notes" turned on under Options (off by default), members without the addon also show up if their guild note names a profession ("BS", "Engi", "Ench") or their main by a first name that is unique in the guild ("Twink von Zanta").
+With "Read guild notes" turned on under Options (off by default), members without the addon also show up if their guild note names a profession ("BS", "Engi", "Ench") or the first name of their main, as long as that name is unique in the guild.
 
 ## Keys and attunements
 
@@ -39,9 +39,9 @@ Upper Blackrock Spire (Seal of Ascension), Scholomance (Skeleton Key), Onyxia (D
 
 ## World map
 
-Guild members with the addon are shown on the world map as dots in their class color with a ring in the guild color (green for CORE BAKERS). Positions are only shared while someone in the guild has a map open that shows you, and never in instances. Members of your own group or raid are already shown by the game, so they are left out. Sharing can be turned off. Right-click a dot to whisper that member or invite them to your group, as with a name in chat. Where dots overlap, the tooltip lists everyone there, and the menu has an entry for each of them.
+Guild members with the addon are shown on the world map as dots in their class color with a ring in the color of your guild tabard. Positions are only shared while someone in the guild has a map open that shows you, and never in instances. Members of your own group or raid are already shown by the game, so they are left out. Sharing can be turned off. Right-click a dot to whisper that member or invite them to your group, as with a name in chat. Where dots overlap, the tooltip lists everyone there, and the menu has an entry for each of them.
 
-The button with your guild emblem on the left edge of the map, below the Blizzard and Questie buttons, shows or hides guild members. While they are hidden, no positions are requested. Use the mouse wheel over the button to change the dot size, or set it under Options.
+The button with your guild emblem on the left edge of the map shows or hides guild members. While they are hidden, no positions are requested. Use the mouse wheel over the button to change the dot size, or set it under Options.
 
 ## Guild roster tooltip
 
@@ -56,7 +56,7 @@ Every member with CORE BAKERS stores the guild data and passes it on, so nobody 
 - Nothing runs every frame, and no timers run while idle.
 - Completely idle in battlegrounds, arenas, dungeons and raids: nothing is sent or received.
 - Data is only sent when something changes or someone asks for it, in compact messages (96 recipes fit into one), on average at most one per second.
-- `/baker debug` shows the CPU time from Blizzard's addon profiler and the slowest operations. `/baker memory` measures memory on request; it counts all addons and causes a short hitch.
+- `/baker debug` shows the CPU time from the game's addon profiler and the slowest operations. `/baker memory` measures memory on request; it counts all addons and causes a short hitch.
 
 ## What is shared
 
@@ -91,7 +91,7 @@ Gilden-Addon für World of Warcraft: Forever. Es fügt dem Fenster Gilde & Commu
 
 ## Wo du es findest
 
-Öffne das Fenster Gilde & Communitys und wähle deine Gilde. Der Brot-Reiter rechts unter Blizzards Reitern öffnet das Addon. `/baker` öffnet es direkt.
+Öffne das Fenster Gilde & Communitys und wähle deine Gilde. Der Reiter mit dem Brot-Symbol rechts am Fenster öffnet das Addon. `/baker` öffnet es direkt.
 
 Ein Klick auf eine Spaltenüberschrift sortiert danach. Ein zweiter Klick dreht die Reihenfolge um, ein dritter zeigt wieder zuerst, wer online ist. Jede Seite merkt sich ihre Sortierung. Überschriften und Hervorhebungen haben die Farbe eures Gildenwappens.
 
@@ -114,7 +114,7 @@ Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein
 
 ## Gildennotizen
 
-Ist unter Optionen "Gildennotizen auswerten" eingeschaltet (standardmäßig aus), erscheinen auch Mitglieder ohne Addon, deren Gildennotiz einen Beruf ("BS", "Ingi", "VZ") oder ihren Main mit einem in der Gilde eindeutigen Vornamen nennt ("Twink von Zanta").
+Ist unter Optionen "Gildennotizen auswerten" eingeschaltet (standardmäßig aus), erscheinen auch Mitglieder ohne Addon, deren Gildennotiz einen Beruf ("BS", "Ingi", "VZ") oder den Vornamen ihres Mains nennt, wenn es ihn in der Gilde nur einmal gibt.
 
 ## Schlüssel und Einstimmungen
 
@@ -122,9 +122,9 @@ Obere Schwarzfelsspitze (Siegel des Aufstiegs), Scholomance (Skelettschlüssel),
 
 ## Weltkarte
 
-Gildenmitglieder mit dem Addon erscheinen auf der Weltkarte als Punkte in ihrer Klassenfarbe mit einem Ring in der Gildenfarbe (bei CORE BAKERS grün). Positionen werden nur geteilt, solange jemand aus der Gilde eine Karte offen hat, auf der du zu sehen bist, und nie in Instanzen. Mitglieder deiner Gruppe oder deines Schlachtzugs zeigt das Spiel schon selbst, die fallen weg. Das Teilen lässt sich abschalten. Mit Rechtsklick auf einen Punkt flüsterst du das Mitglied an oder lädst es in deine Gruppe ein, wie bei einem Namen im Chat. Liegen Punkte übereinander, zeigt der Tooltip alle Mitglieder dort, und im Menü hat jedes einen eigenen Eintrag.
+Gildenmitglieder mit dem Addon erscheinen auf der Weltkarte als Punkte in ihrer Klassenfarbe mit einem Ring in der Farbe eures Gildenwappens. Positionen werden nur geteilt, solange jemand aus der Gilde eine Karte offen hat, auf der du zu sehen bist, und nie in Instanzen. Mitglieder deiner Gruppe oder deines Schlachtzugs zeigt das Spiel schon selbst, die fallen weg. Das Teilen lässt sich abschalten. Mit Rechtsklick auf einen Punkt flüsterst du das Mitglied an oder lädst es in deine Gruppe ein, wie bei einem Namen im Chat. Liegen Punkte übereinander, zeigt der Tooltip alle Mitglieder dort, und im Menü hat jedes einen eigenen Eintrag.
 
-Der Knopf mit eurem Gildenwappen am linken Kartenrand, unter den Knöpfen von Blizzard und Questie, blendet die Gildenmitglieder ein oder aus. Solange sie ausgeblendet sind, werden keine Positionen angefragt. Mit dem Mausrad über dem Knopf änderst du die Größe der Punkte, das geht auch unter Optionen.
+Der Knopf mit eurem Gildenwappen am linken Kartenrand blendet die Gildenmitglieder ein oder aus. Solange sie ausgeblendet sind, werden keine Positionen angefragt. Mit dem Mausrad über dem Knopf änderst du die Größe der Punkte, das geht auch unter Optionen.
 
 ## Tooltip der Gildenliste
 
@@ -139,7 +139,7 @@ Jedes Mitglied mit CORE BAKERS speichert die Gildendaten und gibt sie weiter, ih
 - Nichts läuft in jedem Frame, im Leerlauf läuft kein Timer.
 - In Schlachtfeldern, Arenen, Dungeons und Schlachtzügen ruht das Addon ganz: Es wird nichts gesendet oder empfangen.
 - Gesendet wird nur, wenn sich etwas ändert oder jemand danach fragt, in kompakten Nachrichten (96 Rezepte passen in eine), im Schnitt höchstens eine pro Sekunde.
-- `/baker debug` zeigt die Rechenzeit aus Blizzards Addon-Profiler und die längsten Vorgänge. `/baker speicher` misst den Speicher auf Wunsch; das zählt alle Addons durch und ruckelt kurz.
+- `/baker debug` zeigt die Rechenzeit aus dem Addon-Profiler des Spiels und die längsten Vorgänge. `/baker speicher` misst den Speicher auf Wunsch; das zählt alle Addons durch und ruckelt kurz.
 
 ## Was geteilt wird
 
