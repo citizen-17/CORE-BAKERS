@@ -9,6 +9,9 @@ ns.Views = V
 local format, sort, concat, floor, max = string.format, table.sort, table.concat, math.floor, math.max
 local GRAY, GREEN, RED = "|cff8c8c8c", "|cff40ff40", "|cffff5050"
 local READY = "|TInterface\\RAIDFRAME\\ReadyCheck-Ready:14|t"
+local PLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:14:14|t "
+local MINUS = "|TInterface\\Buttons\\UI-MinusButton-Up:14:14|t "
+local INDENT = "|TInterface\\Common\\spacer:14:14|t "
 
 local function Level(key)
     local m = ns.G.roster[key]
@@ -148,6 +151,7 @@ local function MemberTip(tt, d)
     RosterLine(tt, d.key)
     for _, l in ipairs(V.MemberLines(d.key)) do tt:AddLine(l[1], l[2], l[3], l[4], l[5]) end
     if d.unread then tt:AddLine(L["Die Rezepte kommen, sobald das Berufsfenster einmal geöffnet wurde."], 0.55, 0.55, 0.55, true) end
+    if d.click then tt:AddLine(L["Klick: Rezepte auf- und zuklappen"], 0.55, 0.55, 0.55) end
     WhisperHint(tt, not S.OwnInGuild(d.key))
 end
 
@@ -189,7 +193,7 @@ end
 
 local function RecipeCells(d)
     local online = OnlineCount(d.keys)
-    return { d.name, CraftersLine(d.keys),
+    return { (d.sub and INDENT or "") .. d.name, CraftersLine(d.keys),
         (online > 0 and GREEN or GRAY) .. format(L["%d von %d online"], online, #d.keys) .. "|r" }
 end
 
@@ -202,9 +206,6 @@ local function RecipeRank(col, desc)
         return sign * (col == 2 and #keys or online) * 2 + (online > 0 and 0 or 1)
     end
 end
-
-local PLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:14:14|t "
-local MINUS = "|TInterface\\Buttons\\UI-MinusButton-Up:14:14|t "
 
 local function ToggleProf(d)
     if type(S.opt.collapsed) ~= "table" then S.opt.collapsed = {} end
@@ -274,11 +275,21 @@ local function RecipeTip(tt, d)
     end
 end
 
+local opened = {} -- the crafter whose recipes are listed: key and line
+
+local function IsOpen(d) return d.key == opened.key and d.line == opened.line end
+
+-- One crafter at a time
+local function ToggleMember(d)
+    opened.key, opened.line = not IsOpen(d) and d.key or nil, d.line
+    ns.UI.RefreshAround(d)
+end
+
 local function MemberCells(d)
     local e, recipes = d.e, ""
     if e.note then return { Name(e.key), GRAY .. L["laut Notiz"] .. "|r", "" } end
     if e.n > 0 then
-        recipes = format(L["%d Rezepte"], e.n)
+        recipes = (IsOpen(d) and MINUS or PLUS) .. format(L["%d Rezepte"], e.n)
     elseif not e.scanned then
         recipes = GRAY .. L["Rezepte unbekannt"] .. "|r"
         d.unread = true
@@ -322,7 +333,7 @@ local function BuildProf(q, col, desc)
     local G = ns.G
     local ix = G.Crafters()
     local ql = q ~= "" and C.Lower(q) or nil
-    local footer = format(L["Per Addon: %d, laut Notiz: %d, Suche: Rezept oder Beruf"], ix.addon, ix.notes)
+    local footer = format(L["Per Addon: %d, laut Notiz: %d"], ix.addon, ix.notes)
     if ql == "slacker" then return Slackers(), footer end
     local cmp = Order(col, desc)
     local accent = G.TextColor().hex
@@ -345,7 +356,18 @@ local function BuildProf(q, col, desc)
                     (online > 0 and GREEN or GRAY) .. format(L["%d online"], online) .. "|r" } }
             if not shut then
                 sort(list, cmp)
-                for _, e in ipairs(list) do data[#data + 1] = { e = e, key = e.key, fill = MemberCells, tip = MemberTip } end
+                for _, e in ipairs(list) do
+                    local d = { e = e, key = e.key, line = line, fill = MemberCells, tip = MemberTip,
+                        click = (e.n or 0) > 0 and ToggleMember or nil }
+                    data[#data + 1] = d
+                    if d.click and IsOpen(d) then
+                        data.links = true
+                        for _, r in ipairs(G.RecipesOf(e.key, line)) do
+                            r.sub, r.fill, r.tip = e.key, RecipeCells, RecipeTip
+                            data[#data + 1] = r
+                        end
+                    end
+                end
             end
         end
     end
@@ -654,18 +676,20 @@ end
 V.order = { "prof", "alts", "keys", "opt" }
 V.views = {
     prof = {
-        title = L["Berufe"], build = BuildProf,
+        title = L["Berufe"], build = BuildProf, search = L["Rezept eingeben, um zu sehen, wer es herstellen kann"],
         cols = { { x = 0, w = 0.38 }, { x = 0.38, w = 0.40 }, { x = 0.78, w = 0.22 } },
         titles = { L["Name / Rezept"], L["Stufe / Hersteller"], L["Rezepte / online"] },
         first = { false, true, true },
     },
     alts = {
-        title = L["Twinks"], build = BuildAlts,
+        title = L["Twinks"], build = BuildAlts, search = L["Name suchen..."],
         cols = { { x = 0, w = 0.30 }, { x = 0.30, w = 0.56 }, { x = 0.86, w = 0.14 } },
         titles = { L["Main"], L["Twinks"], L["Quelle"] },
         first = { false, true, true },
     },
-    keys = { title = L["Schlüssel"], build = BuildKeys, cols = KEY_COLS, titles = KEY_TITLES, first = KEY_FIRST,
-        tips = KEY_TIPS },
+    keys = {
+        title = L["Schlüssel"], build = BuildKeys, search = L["Name suchen..."],
+        cols = KEY_COLS, titles = KEY_TITLES, first = KEY_FIRST, tips = KEY_TIPS,
+    },
     opt = { title = L["Optionen"], options = true },
 }

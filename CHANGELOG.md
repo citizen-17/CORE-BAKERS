@@ -2,6 +2,11 @@
 
 *Deutsche Fassung weiter unten.*
 
+## 1.1.0
+
+- Search: a wide bar above the list replaces the small field at the top right. It says what it finds: recipes under Professions, names under Alts and Keys.
+- Professions: click a crafter to see all their recipes in that profession, click again to close them. Only one crafter is open at a time. Tooltip, whisper and chat link work as in the search, and a whisper starts with that crafter.
+
 ## 1.0.0
 
 - Recipe search: for transmutes and Mooncloth the tooltip shows for each crafter whether the cooldown is ready or how long it has left. Crafters need 1.0.0 and must open their profession window once.
@@ -82,6 +87,11 @@ First public version.
 ---
 
 # Changelog (Deutsch)
+
+## 1.1.0
+
+- Suche: Eine breite Leiste über der Liste ersetzt das kleine Feld oben rechts. Sie sagt, was sie findet: bei den Berufen Rezepte, bei Twinks und Schlüsseln Namen.
+- Berufe: Ein Klick auf einen Hersteller zeigt alle seine Rezepte in diesem Beruf, ein weiterer Klick schließt sie wieder. Es ist immer nur einer offen. Tooltip, Flüstern und Chat-Link gehen wie in der Suche, das Flüstern beginnt bei diesem Hersteller.
 
 ## 1.0.0
 

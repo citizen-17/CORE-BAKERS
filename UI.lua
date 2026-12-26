@@ -19,7 +19,7 @@ U.BACKDROP = BACKDROP
 local MAXCOLS = 7
 local TAB_ORDER = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
 
-local tab, panel, list, header, opts, footer, search, hint, clear
+local tab, panel, list, header, opts, footer, search
 local viewButtons = {}
 local current = "prof"
 local query = ""
@@ -208,19 +208,22 @@ local function BuildWhisper()
     w:SetScript("OnEvent", HideWhisper)
 end
 
--- keys: whom to whisper, online first; recipeID adds a request with its link
-function U.Whisper(keys, recipeID, recipeName)
+-- keys: whom to whisper, online first; recipeID adds a request with its link; first: whom to start with
+function U.Whisper(keys, recipeID, recipeName, first)
     if Blocked() then return end
-    local targets = {}
+    local targets, index = {}, 1
     for pass = 1, 2 do
         for _, k in ipairs(keys) do
-            if not S.OwnInGuild(k) and (ns.G.Online(k) and 1 or 2) == pass then targets[#targets + 1] = k end
+            if not S.OwnInGuild(k) and (ns.G.Online(k) and 1 or 2) == pass then
+                targets[#targets + 1] = k
+                if k == first then index = #targets end
+            end
         end
     end
     if #targets == 0 then return end
     if not whisper then BuildWhisper() end
     local w = whisper
-    w.targets, w.index = targets, 1
+    w.targets, w.index = targets, index
     ShowTarget()
     local text = ""
     if recipeID then
@@ -243,11 +246,15 @@ local function RowClick(row, button)
     if button == "RightButton" and not d.header then
         local keys = d.keys or (d.group and d.group.keys) or (d.key and { d.key })
         if keys then
-            U.Whisper(keys, d.id, d.name)
+            U.Whisper(keys, d.id, d.name, d.sub)
             return
         end
     end
-    if d.click then d.click(d, button) end
+    if d.click then
+        d.click(d, button)
+        HideTip() -- another entry can be under the mouse now
+        RowEnter(row)
+    end
 end
 
 local function NewRow(lst, i)
@@ -559,17 +566,6 @@ local function ApplyAccent()
     for _, row in ipairs(list.rows) do row.bg:SetColorTexture(c[1], c[2], c[3], 0.12) end
 end
 
-local function UpdateHint()
-    if not hint then return end
-    local idle = (search:GetText() or "") == "" and not search:HasFocus()
-    hint:SetShown(idle)
-    clear:SetShown(not idle) -- like Blizzard's search boxes
-end
-
-local function ClickSound()
-    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-end
-
 local function ClearSearch()
     local had = query ~= ""
     search:SetText("")
@@ -597,7 +593,6 @@ function U.Refresh()
         list:Hide()
         header:Hide()
         search:Hide()
-        hint:Hide()
         if not opts.built then V.BuildOptions(opts) end
         opts:Show()
         V.RefreshOptions(opts)
@@ -608,7 +603,6 @@ function U.Refresh()
     list:Show()
     header:Show()
     search:Show()
-    UpdateHint()
     if layoutView ~= current then
         if not list:Layout(v.cols) then -- the panel gets its size on the next frame
             if not U.retry and (U.retries or 0) < 5 then
@@ -631,6 +625,23 @@ function U.Refresh()
     footer:SetText(status or "")
 end
 
+-- Refresh after a click on row d, which keeps its place on the screen. A row that has opened moves up
+-- if needed, so that at least five rows below it are visible.
+function U.RefreshAround(d)
+    local function Index()
+        for i, r in ipairs(list.data) do
+            if r.key == d.key and r.line == d.line then return i end
+        end
+    end
+    local at = Index() - list.offset
+    U.Refresh()
+    local i = Index()
+    if not i then return end
+    local below = list.data[i + 1]
+    if below and below.sub then at = min(at, #list.rows - 5) end
+    list:SetOffset(i - at)
+end
+
 function U.MarkDirty()
     dirty = true
     if panel and panel:IsShown() and not refreshTimer then
@@ -643,9 +654,17 @@ function U.MarkDirty()
 end
 
 function U.Select(view)
-    if not ns.Views.views[view] then view = "prof" end
+    local views = ns.Views.views
+    if not views[view] then view = "prof" end
     current = view
     layoutView = nil
+    -- A recipe finds nothing on the pages that search for names, so a new prompt starts empty
+    local prompt = views[view].search
+    if prompt and prompt ~= search.Instructions:GetText() then
+        search.Instructions:SetText(prompt)
+        search:SetText("")
+        query = ""
+    end
     U.Refresh()
 end
 
@@ -677,32 +696,15 @@ local function BuildPanel()
         x = x + w + 4
     end
 
-    search = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
-    search:SetSize(150, 20)
-    search:SetPoint("TOPRIGHT", -14, -9)
-    search:SetAutoFocus(false)
+    search = CreateFrame("EditBox", nil, panel, "SearchBoxTemplate")
+    search:SetHeight(20)
+    search:SetPoint("TOPLEFT", 15, -40)
+    search:SetPoint("TOPRIGHT", -10, -40)
     search:SetMaxLetters(40)
-    search:SetTextInsets(0, 18, 0, 0)
-    clear = CreateFrame("Button", nil, search)
-    clear:SetSize(17, 17)
-    clear:SetPoint("RIGHT", -3, 0)
-    clear.icon = clear:CreateTexture(nil, "ARTWORK")
-    clear.icon:SetAtlas("common-search-clearbutton")
-    clear.icon:SetSize(10, 10)
-    clear.icon:SetPoint("TOPLEFT", 3, -3)
-    clear.icon:SetAlpha(0.5)
-    clear:SetScript("OnEnter", function(self) self.icon:SetAlpha(1) end)
-    clear:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.5) end)
-    clear:SetScript("OnClick", function()
-        ClickSound()
-        ClearSearch()
-    end)
-    clear:Hide()
-    hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("LEFT", search, "LEFT", 2, 0)
-    hint:SetText(L["Suchen..."])
-    search:SetScript("OnTextChanged", function(self, userInput)
-        UpdateHint()
+    search:SetFontObject(GameFontHighlight)
+    search.Instructions:SetFontObject(GameFontHighlight)
+    search.Instructions:SetTextColor(0.7, 0.7, 0.7)
+    search:HookScript("OnTextChanged", function(self, userInput)
         if not userInput then return end
         query = (self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
         if searchTimer then return end
@@ -712,10 +714,8 @@ local function BuildPanel()
             U.Refresh()
         end)
     end)
-    search:SetScript("OnEditFocusGained", UpdateHint)
-    search:SetScript("OnEditFocusLost", UpdateHint)
-    search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     search:SetScript("OnEscapePressed", ClearSearch)
+    search.clearButton:HookScript("OnClick", ClearSearch)
 
     local line = panel:CreateTexture(nil, "ARTWORK")
     line:SetHeight(1)
@@ -725,13 +725,13 @@ local function BuildPanel()
 
     header = CreateFrame("Frame", nil, panel)
     header:SetHeight(16)
-    header:SetPoint("TOPLEFT", 10, -40)
-    header:SetPoint("TOPRIGHT", -10, -40)
+    header:SetPoint("TOPLEFT", 10, -61)
+    header:SetPoint("TOPRIGHT", -10, -61)
     header.btns = {}
     for c = 1, MAXCOLS do header.btns[c] = NewHeaderButton(header, c) end
 
     list = NewList(panel)
-    list:SetPoint("TOPLEFT", 10, -58)
+    list:SetPoint("TOPLEFT", 10, -78)
     list:SetPoint("BOTTOMRIGHT", -10, 24)
 
     opts = CreateFrame("Frame", nil, panel)
@@ -829,7 +829,7 @@ end
 U.UpdateTab = UpdateTab
 
 local function TabClick()
-    ClickSound()
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
     U.ShowPanel()
 end
 

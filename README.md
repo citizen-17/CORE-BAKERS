@@ -10,16 +10,19 @@ Guild addon for World of Warcraft: Forever. It adds a tab to the Guild & Communi
 
 Open the Guild & Communities window and select your guild. The tab with the bread icon on the right side of the window opens the addon. `/baker` opens it directly.
 
+The search bar finds recipes on the Professions page and names on the Alts and Keys pages.
+
 Click a column heading to sort by it. A second click reverses the order, a third one sorts online members first again. Each page keeps its sort order. Headings and highlights use the color of your guild tabard.
 
-Right-click a name to whisper that player in a small window. Right-click a recipe in the search to whisper its crafters, online ones first, with a request and the recipe link already filled in. You can edit the text before sending. Click Send, or press Enter twice: the first Enter leaves the text box. Not in combat.
+Right-click a name to whisper that player in a small window. Right-click a recipe to whisper its crafters, online ones first, with a request and the recipe link already filled in. You can edit the text before sending. Click Send, or press Enter twice: the first Enter leaves the text box. Not in combat.
 
 ## Professions
 
+- Type a recipe or item name in the search bar to see who can craft it, online members first, and how many of them are online ("3 of 12 online"). The tooltip shows which zone they are in. Shift-click a recipe name to link it in chat.
+- Click a crafter to see all their recipes in that profession. Only one crafter is open at a time.
 - Crafting professions of your guild (Blacksmithing, Leatherworking, Tailoring, Alchemy, Engineering, Enchanting) with skill level and number of recipes.
 - Lockpicking of your guild's rogues, with skill level.
 - Click a profession to collapse or expand it. It shows how many of its crafters are online.
-- Search by recipe or item name. Each match shows who can craft it, online members first, and how many of them are online ("3 of 12 online"). The tooltip shows which zone they are in. Shift-click a recipe name to link it in chat.
 - Cooldowns of transmutes and Mooncloth: the recipe's tooltip shows for each crafter whether it is ready or how long is left ("in 14 h"). "unknown" means that the crafter has not opened their profession window with CORE BAKERS 1.0.0 or later yet.
 - Your recipes are read when you open your profession window. New recipes are added automatically.
 
@@ -93,16 +96,19 @@ Gilden-Addon für World of Warcraft: Forever. Es fügt dem Fenster Gilde & Commu
 
 Öffne das Fenster Gilde & Communitys und wähle deine Gilde. Der Reiter mit dem Brot-Symbol rechts am Fenster öffnet das Addon. `/baker` öffnet es direkt.
 
+Die Suchleiste findet bei den Berufen Rezepte, bei Twinks und Schlüsseln Namen.
+
 Ein Klick auf eine Spaltenüberschrift sortiert danach. Ein zweiter Klick dreht die Reihenfolge um, ein dritter zeigt wieder zuerst, wer online ist. Jede Seite merkt sich ihre Sortierung. Überschriften und Hervorhebungen haben die Farbe eures Gildenwappens.
 
-Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein Rechtsklick auf ein Rezept in der Suche flüstert seine Hersteller an, wer online ist zuerst, mit fertiger Anfrage und Rezept-Link. Den Text kannst du vor dem Senden ändern. Gesendet wird mit dem Knopf oder mit zweimal Enter: Das erste Enter verlässt das Textfeld. Nicht im Kampf.
+Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein Rechtsklick auf ein Rezept flüstert seine Hersteller an, wer online ist zuerst, mit fertiger Anfrage und Rezept-Link. Den Text kannst du vor dem Senden ändern. Gesendet wird mit dem Knopf oder mit zweimal Enter: Das erste Enter verlässt das Textfeld. Nicht im Kampf.
 
 ## Berufe
 
+- Gib in der Suchleiste ein Rezept oder einen Gegenstand ein und du siehst, wer das herstellen kann, wer online ist zuerst, und wie viele davon online sind ("3 von 12 online"). Der Tooltip zeigt, in welcher Zone sie sind. Shift-Klick auf einen Rezeptnamen verlinkt das Rezept im Chat.
+- Ein Klick auf einen Hersteller zeigt alle seine Rezepte in diesem Beruf. Es ist immer nur einer offen.
 - Die Herstellberufe deiner Gilde (Schmiedekunst, Lederverarbeitung, Schneiderei, Alchemie, Ingenieurskunst, Verzauberkunst) mit Stufe und Anzahl der Rezepte.
 - Schlossknacken der Schurken deiner Gilde, mit Stufe.
 - Ein Klick auf einen Beruf klappt ihn ein oder aus. Er zeigt, wie viele seiner Hersteller online sind.
-- Suche nach Rezept- oder Gegenstandsnamen. Jeder Treffer zeigt, wer ihn herstellen kann, wer online ist zuerst, und wie viele davon online sind ("3 von 12 online"). Der Tooltip zeigt, in welcher Zone sie sind. Shift-Klick auf einen Rezeptnamen verlinkt das Rezept im Chat.
 - Abklingzeiten von Transmutationen und Mondstoff: Der Tooltip des Rezepts zeigt für jeden Hersteller, ob es bereit ist oder wie lange es noch dauert ("in 14 h"). "unbekannt" heißt: Der Hersteller hat sein Berufsfenster noch nicht mit CORE BAKERS 1.0.0 oder neuer geöffnet.
 - Deine Rezepte werden gelesen, wenn du dein Berufsfenster öffnest. Neue Rezepte kommen automatisch dazu.
 

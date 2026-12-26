@@ -449,6 +449,21 @@ local function RecipeIndex()
     return recipes, recipeIds
 end
 
+-- Recipes of one member in a profession, by name
+function G.RecipesOf(key, line)
+    local byRecipe, ids = RecipeIndex()
+    local out = {}
+    for _, p in ipairs(S.Profs(key) or {}) do
+        if p.line == line then
+            local known = IdSet({ p })
+            for _, id in ipairs(ids) do
+                if known[id] then out[#out + 1] = { id = id, name = names[id], keys = byRecipe[id] } end
+            end
+        end
+    end
+    return out
+end
+
 local PLACES = 2 ^ 20 -- more than there are recipes
 
 -- Returns at most limit hits and the total, in name order or by rank(place by name, crafters), lowest first.
