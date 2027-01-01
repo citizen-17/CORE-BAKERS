@@ -282,8 +282,8 @@ end
 -- inRoster must be a complete roster
 function S.Prune(inRoster)
     local g = S.G()
-    if not g then return 0 end
-    local removed, count = 0, 0
+    if not g then return end
+    local count = 0
     for key in pairs(g.m) do
         if inRoster[key] then
             count = count + 1
@@ -291,14 +291,12 @@ function S.Prune(inRoster)
             g.m[key] = nil
             cache.P[key], cache.C[key] = nil, nil
             gone[key] = true
-            removed = removed + 1
         end
     end
     g.n = count
     for key, c in pairs(db.chars) do
         if c.guild == ns.guild and not inRoster[key] then c.guild = nil end
     end
-    return removed
 end
 
 function S.Forget(keys)

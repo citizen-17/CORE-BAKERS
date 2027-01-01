@@ -35,27 +35,43 @@ local function Where(key)
     return m.zone and m.zone ~= "" and m.zone or L["online"]
 end
 
+local function OnlineAs(on)
+    return format(L["online als %s"], "|r" .. ns.G.ClassName(on))
+end
+
+-- on: from G.Reach
+local function WhereAs(key, on)
+    if not on or on == key then return Where(key) end
+    local zone = ns.G.roster[on].zone
+    return OnlineAs(on) .. (zone and zone ~= "" and ", " .. zone or "")
+end
+
+-- 2 online, 1 online with another character, 0 offline
+local function Presence(key, on)
+    return on and (on == key and 2 or 1) or 0
+end
+
 local function OnlineFirst(a, b)
     local oa, ob = ns.G.Online(a), ns.G.Online(b)
     if oa ~= ob then return oa end
     return a < b
 end
 
--- Rows carry on (online), sv (column value) and nm (name) for sorting
+-- Rows carry on (higher comes first), sv (column value) and nm (name) for sorting
 local function Asc(a, b)
     if a.sv ~= b.sv then return a.sv < b.sv end
-    if a.on ~= b.on then return a.on end
+    if a.on ~= b.on then return a.on > b.on end
     return a.nm < b.nm
 end
 
 local function Desc(a, b)
     if a.sv ~= b.sv then return a.sv > b.sv end
-    if a.on ~= b.on then return a.on end
+    if a.on ~= b.on then return a.on > b.on end
     return a.nm < b.nm
 end
 
 local function Standard(a, b)
-    if a.on ~= b.on then return a.on end
+    if a.on ~= b.on then return a.on > b.on end
     if a.sv ~= b.sv then return a.sv > b.sv end
     return a.nm < b.nm
 end
@@ -71,7 +87,9 @@ local function RosterLine(tt, key)
     local line = format(L["Stufe %s"], tostring(m.level or "?"))
     if m.zone and m.zone ~= "" then line = line .. "  " .. m.zone end
     tt:AddLine(line, 1, 1, 1)
-    if not m.online then tt:AddLine(L["offline"], 0.55, 0.55, 0.55) end
+    if m.online then return end
+    local on = ns.G.Reach()[key]
+    if on then tt:AddLine(WhereAs(key, on), 0.3, 1, 0.3) else tt:AddLine(L["offline"], 0.55, 0.55, 0.55) end
 end
 V.RosterLine = RosterLine
 
@@ -161,39 +179,36 @@ local function MemberValue(e, col)
     return e.rank or -1
 end
 
--- First four crafters, online first; keys come sorted by name from the recipe index
-local onl, off = {}, {}
-local function CraftersLine(keys)
-    local nOn, nOff = 0, 0
+-- First four crafters, by presence; keys come sorted by name from the recipe index
+local function CraftersLine(keys, reach)
+    local by, parts = { [0] = {}, {}, {} }, {}
     for _, k in ipairs(keys) do
-        if ns.G.Online(k) then
-            if nOn < 4 then nOn = nOn + 1; onl[nOn] = k end
-        elseif nOff < 4 then
-            nOff = nOff + 1; off[nOff] = k
-        end
+        local t = by[Presence(k, reach[k])]
+        if #t < 4 then t[#t + 1] = k end
     end
-    local parts = {}
-    for i = 1, nOn do parts[#parts + 1] = Name(onl[i]) end
-    for i = 1, nOff do
-        if #parts >= 4 then break end
-        parts[#parts + 1] = Name(off[i])
+    for p = 2, 0, -1 do
+        for _, k in ipairs(by[p]) do
+            if #parts >= 4 then break end
+            parts[#parts + 1] = p == 1 and ns.G.ClassName(k) .. GRAY .. " (" .. reach[k] .. ")|r" or Name(k)
+        end
     end
     local text = concat(parts, ", ")
     if #keys > #parts then text = text .. GRAY .. format(" +%d", #keys - #parts) .. "|r" end
     return text
 end
 
-local function OnlineCount(keys)
+local function OnlineCount(keys, reach)
     local n = 0
     for _, k in ipairs(keys) do
-        if ns.G.Online(k) then n = n + 1 end
+        if reach[k] then n = n + 1 end
     end
     return n
 end
 
 local function RecipeCells(d)
-    local online = OnlineCount(d.keys)
-    return { (d.sub and INDENT or "") .. d.name, CraftersLine(d.keys),
+    local reach = ns.G.Reach()
+    local online = OnlineCount(d.keys, reach)
+    return { (d.sub and INDENT or "") .. d.name, CraftersLine(d.keys, reach),
         (online > 0 and GREEN or GRAY) .. format(L["%d von %d online"], online, #d.keys) .. "|r" }
 end
 
@@ -201,8 +216,9 @@ end
 local function RecipeRank(col, desc)
     local sign = desc and -1 or 1
     if col == 1 then return function(place) return sign * place end end
+    local reach = ns.G.Reach()
     return function(_, keys)
-        local online = OnlineCount(keys)
+        local online = OnlineCount(keys, reach)
         return sign * (col == 2 and #keys or online) * 2 + (online > 0 and 0 or 1)
     end
 end
@@ -223,11 +239,11 @@ function V.SpellTip(tt, id)
     return pcall(tt.SetSpellByID, tt, id)
 end
 
--- Cooldown recipes list online crafters first, then by ready time; unknown ones last
+-- Crafters by presence, for cooldown recipes then by ready time; unknown ones last
 local function CrafterLines(tt, d)
     tt:AddLine(" ")
     tt:AddLine(L["Hergestellt von:"], 1, 0.82, 0)
-    local group, now = ns.CD_GROUP[d.id], S.Now()
+    local group, now, reach = ns.CD_GROUP[d.id], S.Now(), ns.G.Reach()
     local sorted, ready = {}, {}
     for i, k in ipairs(d.keys) do
         sorted[i] = k
@@ -235,14 +251,16 @@ local function CrafterLines(tt, d)
         if cd and cd[group] then ready[k] = max(cd[group], now) end
     end
     sort(sorted, function(a, b)
+        local pa, pb = Presence(a, reach[a]), Presence(b, reach[b])
+        if pa ~= pb then return pa > pb end
         local ra, rb = ready[a] or math.huge, ready[b] or math.huge
-        if ra ~= rb and ns.G.Online(a) == ns.G.Online(b) then return ra < rb end
-        return OnlineFirst(a, b)
+        if ra ~= rb then return ra < rb end
+        return a < b
     end)
     for i = 1, math.min(12, #sorted) do
         local k = sorted[i]
-        local on = ns.G.Online(k)
-        local text = Where(k)
+        local on = reach[k]
+        local text = WhereAs(k, on)
         local r, g, b = 0.55, 0.55, 0.55
         if on then r, g, b = 0.3, 1, 0.3 end
         if group then -- green only for ready and online
@@ -287,14 +305,17 @@ end
 
 local function MemberCells(d)
     local e, recipes = d.e, ""
-    if e.note then return { Name(e.key), GRAY .. L["laut Notiz"] .. "|r", "" } end
+    local on = ns.G.Reach()[e.key]
+    local name = on and ns.G.ClassName(e.key) or Name(e.key)
+    local as = on and on ~= e.key and "   " .. GREEN .. OnlineAs(on) or ""
+    if e.note then return { name, GRAY .. L["laut Notiz"] .. "|r" .. as, "" } end
     if e.n > 0 then
         recipes = (IsOpen(d) and MINUS or PLUS) .. format(L["%d Rezepte"], e.n)
     elseif not e.scanned then
         recipes = GRAY .. L["Rezepte unbekannt"] .. "|r"
         d.unread = true
     end
-    return { Name(e.key), format("%d/%d", e.rank or 0, e.max or 0), recipes }
+    return { name, format("%d/%d", e.rank or 0, e.max or 0) .. as, recipes }
 end
 
 local MAX_HITS = 100
@@ -333,9 +354,9 @@ local function BuildProf(q, col, desc)
     local G = ns.G
     local ix = G.Crafters()
     local ql = q ~= "" and C.Lower(q) or nil
-    local footer = format(L["Per Addon: %d, laut Notiz: %d"], ix.addon, ix.notes)
+    local footer = format(L["Mitglieder mit bekannten Berufen: %d"], ix.known)
     if ql == "slacker" then return Slackers(), footer end
-    local cmp = Order(col, desc)
+    local cmp, reach = Order(col, desc), G.Reach()
     local accent = G.TextColor().hex
     local closed = type(S.opt.collapsed) == "table" and S.opt.collapsed or nil
     local data = {}
@@ -346,8 +367,8 @@ local function BuildProf(q, col, desc)
             local shut = closed and closed[line]
             local online = 0
             for _, e in ipairs(list) do
-                e.on = G.Online(e.key) and true or false
-                if e.on then online = online + 1 end
+                e.on = Presence(e.key, reach[e.key])
+                if e.on > 0 then online = online + 1 end
                 if not shut then e.nm, e.sv = e.key, MemberValue(e, col or 2) end
             end
             local count = #list == 1 and L["1 Mitglied"] or format(L["%d Mitglieder"], #list)
@@ -403,18 +424,16 @@ end
 
 local function AltValue(g, col)
     if col == 1 then return g.main end
-    if col == 2 then return #g.keys end
-    return g.addon and 1 or 0
+    return #g.keys
 end
 
 local function BuildAlts(q, col, desc)
     local groups = ns.G.Groups()
     local ql = q ~= "" and C.Lower(q) or nil
-    local list, n, viaAddon, viaNote = {}, 0, 0, 0
+    local list, n = {}, 0
     for _, g in ipairs(groups) do
         if #g.keys > 1 then
             n = n + 1
-            if g.addon then viaAddon = viaAddon + 1 else viaNote = viaNote + 1 end
             local match = not ql
             if ql then
                 for _, k in ipairs(g.keys) do
@@ -424,22 +443,21 @@ local function BuildAlts(q, col, desc)
             if match then list[#list + 1] = g end
         end
     end
+    local reach = ns.G.Reach()
     for _, g in ipairs(list) do
-        g.on, g.nm, g.sv = ns.G.GroupOnline(g), g.main, col and AltValue(g, col) or 0
+        g.on, g.nm, g.sv = reach[g.main] and 1 or 0, g.main, col and AltValue(g, col) or 0
     end
     sort(list, Order(col, desc))
     local data = {}
     for _, g in ipairs(list) do
         local alts = {}
         for i = 2, #g.keys do alts[#alts + 1] = NameLevel(g.keys[i]) end
-        local src = g.addon and L["Addon"] or (GRAY .. L["Notiz"] .. "|r")
-        if g.addon and g.note then src = src .. GRAY .. " + " .. L["Notiz"] .. "|r" end
-        data[#data + 1] = { c = { NameLevel(g.main), concat(alts, ", "), src }, group = g, tip = GroupTip }
+        data[#data + 1] = { c = { NameLevel(g.main), concat(alts, ", ") }, group = g, tip = GroupTip }
     end
     if #data == 0 then
         data[1] = { c = { GRAY .. (ql and L["Nichts gefunden."] or L["Noch keine Twinks bekannt."]) .. "|r" } }
     end
-    return data, format(L["%d Spieler mit Twinks (%d per Addon, %d laut Notiz)"], n, viaAddon, viaNote)
+    return data, format(L["Spieler mit Twinks: %d"], n)
 end
 
 local function KeysTip(tt, d)
@@ -472,7 +490,7 @@ local function BuildKeys(q, col, desc)
     for _, key in ipairs(order) do
         local mask = S.Keys(key)
         if mask and (not ql or C.Lower(key):find(ql, 1, true)) then
-            local r = { key = key, mask = mask, on = G.Online(key) and true or false, nm = key, fill = KeyCells, tip = KeysTip }
+            local r = { key = key, mask = mask, on = G.Online(key) and 1 or 0, nm = key, fill = KeyCells, tip = KeysTip }
             r.sv = col and KeyValue(r, col) or 0
             data[#data + 1] = r
             for j, k in ipairs(ns.KEY_LIST) do
@@ -518,38 +536,6 @@ local function AddCheck(frame, x, y, text, tip, get, set)
     return y - BOX - 4
 end
 
--- get() returns value, min, max, step
-local function AddStepper(frame, x, y, text, tip, get, set, fmt)
-    local label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", x, y - 5)
-    label:SetText(text)
-    local minus = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    minus:SetSize(24, 20)
-    minus:SetPoint("LEFT", label, "RIGHT", 10, 0)
-    minus:SetText("-")
-    local value = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    value:SetPoint("LEFT", minus, "RIGHT", 4, 0)
-    value:SetWidth(52)
-    local plus = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    plus:SetSize(24, 20)
-    plus:SetPoint("LEFT", value, "RIGHT", 4, 0)
-    plus:SetText("+")
-    local function change(dir)
-        local v, _, _, step = get()
-        set(v + dir * step)
-        V.RefreshOptions(frame)
-    end
-    minus:SetScript("OnClick", function() change(-1) end)
-    plus:SetScript("OnClick", function() change(1) end)
-    for _, b in ipairs({ minus, plus }) do
-        b.tip = tip
-        b:SetScript("OnEnter", TipEnter)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-    frame.steppers[#frame.steppers + 1] = { value = value, minus = minus, plus = plus, get = get, fmt = fmt }
-    return y - BOX - 4
-end
-
 local function Heading(frame, x, y, text)
     local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     fs:SetPoint("TOPLEFT", x, y)
@@ -560,7 +546,7 @@ end
 
 function V.BuildOptions(frame)
     frame.built = true
-    frame.checks, frame.mains, frame.heads, frame.steppers = {}, {}, {}, {}
+    frame.checks, frame.mains, frame.heads = {}, {}, {}
     local col2 = floor((frame:GetWidth() or 600) / 2) + 10
     if col2 < 280 then col2 = 300 end
 
@@ -574,12 +560,10 @@ function V.BuildOptions(frame)
         function() return S.opt.sharePos end,
         function(v) S.opt.sharePos = v; if not v then ns.Map.StopSharing() end end)
     y = Heading(frame, 4, y - 8, L["Anzeigen"])
-    y = AddCheck(frame, 4, y, L["Gildenmitglieder auf der Weltkarte"], nil,
+    y = AddCheck(frame, 4, y, L["Gildenmitglieder auf der Weltkarte"],
+        L["Am Eingang eines Dungeons oder Schlachtzugs steht die Anzahl der Mitglieder, die drin sind, auch ohne Addon. Das liest die Karte aus der Gildenliste."],
         function() return S.opt.showPins end,
         function(v) ns.Map.SetShowPins(v) end)
-    y = AddStepper(frame, 4 + BOX + 2, y, L["Größe der Punkte"],
-        L["Wie groß die Punkte der Gildenmitglieder auf der Weltkarte sind. Geht auch mit dem Mausrad über dem CORE-BAKERS-Knopf am Kartenrand."],
-        ns.Map.PinScale, ns.Map.SetPinScale, "%d %%")
     y = AddCheck(frame, 4, y, L["Zeilen im Tooltip der Gildenliste"], nil,
         function() return S.opt.tooltip end,
         function(v) S.opt.tooltip = v end)
@@ -616,12 +600,6 @@ function V.RefreshOptions(frame)
         local ok, on = pcall(cb.get)
         cb:SetChecked(ok and on and true or false)
     end
-    for _, st in ipairs(frame.steppers) do
-        local v, lo, hi = st.get()
-        st.value:SetText(format(st.fmt, v))
-        st.minus:SetEnabled(v > lo)
-        st.plus:SetEnabled(v < hi)
-    end
     local choices = MainChoices()
     local current = ns.guild and S.db.main[ns.guild] or nil
     local y = -44
@@ -656,13 +634,6 @@ function V.RefreshOptions(frame)
     end
 end
 
-function V.Stats()
-    local st = ns.Comm.stats
-    local g = S.G()
-    return format(L["Diese Sitzung: %d Nachrichten gesendet (%.1f KB), %d empfangen (%.1f KB), gespeichert: %d Mitglieder"],
-        st.sentN, st.sentB / 1024, st.recvN, st.recvB / 1024, g and g.n or 0)
-end
-
 -- first: direction of the first click per column, true = descending. tips: heading tooltips.
 local KEY_COLS, KEY_TITLES, KEY_FIRST, KEY_TIPS = { { x = 0, w = 0.34 } }, { L["Name"] }, { false }, { L["Name"] }
 do
@@ -683,9 +654,9 @@ V.views = {
     },
     alts = {
         title = L["Twinks"], build = BuildAlts, search = L["Name suchen..."],
-        cols = { { x = 0, w = 0.30 }, { x = 0.30, w = 0.56 }, { x = 0.86, w = 0.14 } },
-        titles = { L["Main"], L["Twinks"], L["Quelle"] },
-        first = { false, true, true },
+        cols = { { x = 0, w = 0.30 }, { x = 0.30, w = 0.70 } },
+        titles = { L["Main"], L["Twinks"] },
+        first = { false, true },
     },
     keys = {
         title = L["Schlüssel"], build = BuildKeys, search = L["Name suchen..."],

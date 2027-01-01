@@ -2,6 +2,16 @@
 
 *Deutsche Fassung weiter unten.*
 
+## 1.2.0
+
+- World map: a symbol at the entrance of a dungeon or raid shows how many guild members are inside, even without the addon. It is red for raids, and its tooltip lists the members. The map reads this from the guild roster, so nothing is sent from inside.
+- World map: change the dot size with the mouse wheel over the map button. The setting under Options is gone.
+- Professions: crafters who are online with another character now count as online. The list and the tooltip name that character, and a right-click whispers it.
+- Alts: the "Source" column is gone, so there is more room for the alts.
+- Commands: `/baker professions`, `alts`, `keys`, `options`, `map`, `sync` and `memory` are gone. All of that is on the page, and the game's addon list shows the memory use.
+- Fixed: the page could keep showing an old online status, mostly after opening it with `/baker`.
+- Fixed: after hiding and showing the guild members on the world map, the dots could be missing for up to half a minute.
+
 ## 1.1.0
 
 - Search: a wide bar above the list replaces the small field at the top right. It says what it finds: recipes under Professions, names under Alts and Keys.
@@ -87,6 +97,16 @@ First public version.
 ---
 
 # Changelog (Deutsch)
+
+## 1.2.0
+
+- Weltkarte: Ein Symbol am Eingang eines Dungeons oder Schlachtzugs zeigt, wie viele Gildenmitglieder drin sind, auch ohne Addon. Bei Schlachtzügen ist es rot, der Tooltip nennt die Namen. Das liest die Karte aus der Gildenliste, von drinnen wird nichts gesendet.
+- Weltkarte: Die Größe der Punkte änderst du mit dem Mausrad über dem Knopf am Kartenrand. Die Einstellung unter Optionen entfällt.
+- Berufe: Wer mit einem anderen Charakter online ist, zählt jetzt als online. Liste und Tooltip nennen diesen Charakter, und ein Rechtsklick flüstert ihn an.
+- Twinks: Die Spalte "Quelle" entfällt, dadurch ist mehr Platz für die Twinks.
+- Befehle: `/baker berufe`, `twinks`, `schlüssel`, `optionen`, `karte`, `sync` und `speicher` entfallen. Das alles geht auf der Seite, den Speicherverbrauch zeigt die Addon-Liste des Spiels.
+- Behoben: Die Seite konnte veraltet anzeigen, wer online ist, vor allem nach dem Öffnen mit `/baker`.
+- Behoben: Nach dem Aus- und Einblenden der Gildenmitglieder auf der Weltkarte konnten die Punkte bis zu einer halben Minute fehlen.
 
 ## 1.1.0
 

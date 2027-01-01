@@ -157,7 +157,7 @@ handlers.GUILD_ROSTER_UPDATE = function()
 end
 handlers.GROUP_ROSTER_UPDATE = function() ns.Map.GroupChanged() end
 handlers.CHAT_MSG_ADDON = function(prefix, ...) -- other prefixes never reach the timed handler
-    if C.Safe(prefix) == ns.PREFIX then ns.Comm.OnMessage(prefix, ...) end
+    if C.Safe(prefix) == ns.PREFIX then ns.Comm.OnMessage(...) end
 end
 
 handlers.PLAYER_LOGOUT = function() -- also on /reload
@@ -249,8 +249,6 @@ for _, v in pairs(ns.Views.views) do
     if v.build then v.build = Timed(v.title, v.build) end
 end
 
-local function OnOff(v) return v and L["an"] or L["aus"] end
-
 local function Yes(v) return v and L["ja"] or L["nein"] end
 
 Report = function(fresh) -- fresh: reread the roster, not at logout
@@ -267,12 +265,9 @@ Report = function(fresh) -- fresh: reread the roster, not at logout
     add("%s: %s | UnitName: %s / %s | %s: %s | %s: %s", L["Ich"], tostring(ns.me), tostring(C.Safe(n1)), tostring(C.Safe(n2)),
         L["Gildenliste"], tostring(ns.G.selfKey), L["Echo"], tostring(ns.Comm.selfSender))
     local okI, inInst, instType = pcall(IsInInstance)
-    add("%s: %s | %s: %s (%s) | %s: %s", L["Ort"], tostring(C.Safe(GetRealZoneText())),
-        L["Instanz"], Yes(okI and C.Safe(inInst)), tostring(okI and C.Safe(instType) or "-"), L["Kampf"],
-        Yes(InCombatLockdown()))
-    local lock, last, counts = ns.Comm.Flags()
-    add("%s: %s | %s: %s | %s: %s | %s: %s", L["Chat-Sperre"], tostring(lock), L["Ruhemodus (Instanz)"],
-        Yes(ns.Comm.paused), L["letzte Sendung"], last, L["Antworten"], counts)
+    add("%s: %s | %s: %s (%s) | %s: %s | %s: %s", L["Ort"], tostring(C.Safe(GetRealZoneText())),
+        L["Instanz"], Yes(okI and C.Safe(inInst)), tostring(okI and C.Safe(instType) or "-"),
+        L["Ruhemodus (Instanz)"], Yes(ns.Comm.paused), L["Kampf"], Yes(InCombatLockdown()))
     local c = ns.me and S.db.chars[ns.me]
     if c then
         local lines = {}
@@ -295,7 +290,7 @@ Report = function(fresh) -- fresh: reread the roster, not at logout
         add("  %s: %s", L["Wappenrock"], t and string.format("%s | Item %s | %s | %s: %s",
             t.worn and L["sichtbar"] or L["nicht sichtbar"], tostring(t.id),
             string.format(L["Aussehen %s von Item %s"], tostring(t.look), tostring(t.src)), L["ausgeblendet"],
-            t.hidden and L["ja"] or L["nein"]) or "-")
+            Yes(t.hidden)) or "-")
         local cds, now = {}, S.Now()
         for grp, at in pairs(c.cd or {}) do
             cds[#cds + 1] = string.format("%d %s", grp, at <= now and L["bereit"] or string.format("%.1f h", (at - now) / 3600))
@@ -352,17 +347,6 @@ Report = function(fresh) -- fresh: reread the roster, not at logout
     end
     add("%s: %s", L["Längste Vorgänge"], #names > 0 and table.concat(names, ", ") or "-")
     add("%s: %s", L["Erstabgleich"], ns.Comm.FullState())
-    local d = ns.UI.diag
-    if d and d.at then
-        add("%s: %s | %s: %s %s | %s: %sx%s | %s: %s | %s: %s", L["Seite zuletzt aus"], tostring(d.mode), L["Ebene"],
-            tostring(d.strata), tostring(d.level), L["Größe"], tostring(d.w), tostring(d.h), L["sichtbar"], Yes(d.vis),
-            L["geschlossen durch"], d.closedBy and string.format("%s (%.1f s)", d.closedBy, d.closedAfter or 0) or "-")
-        if d.err then add("  %s: %s", L["Fehler"], d.err) end
-    end
-    local inited, tabShown, hooked, open, guildSel = ns.UI.State()
-    add("%s: %s (%s: %s, %s: %s) | %s: %s | %s: %s | %s: %s", L["Gildenfenster eingerichtet"], Yes(inited), L["offen"],
-        Yes(open), L["Gilde ausgewählt"], Yes(guildSel), L["Reiter sichtbar"], Yes(tabShown), L["Tooltip eingehängt"],
-        Yes(hooked), L["Weltkarte eingehängt"], Yes(ns.Map.hooked))
     return out
 end
 
@@ -422,22 +406,10 @@ local function ShowReport(lines)
     reportFrame.eb:HighlightText()
 end
 
-local function MemoryCheck()
-    local t0 = clock()
-    UpdateAddOnMemoryUsage()
-    local dt = clock() - t0
-    ns.Print(L["Speicher: %.0f KB. Die Messung hat %.0f ms gedauert, weil sie den Speicher aller Addons durchzählt; Blizzards Profiler rechnet das CORE BAKERS als Spitze zu."],
-        GetAddOnMemoryUsage(ADDON), dt)
-end
-
 local function Help()
     ns.Print(L["Befehle:"])
     print("  /baker - " .. L["Seite im Gildenfenster öffnen"])
-    print("  /baker " .. L["berufe | twinks | schlüssel | optionen"])
-    print("  /baker " .. L["karte"] .. " - " .. L["eigene Position teilen an/aus"])
-    print("  /baker sync - " .. L["Daten jetzt abgleichen"])
     print("  /baker debug - " .. L["Diagnose"])
-    print("  /baker " .. L["speicher"] .. " - " .. L["Speicher messen (kurzer Ruckler)"])
     print("  /baker reset - " .. L["gespeicherte Daten anderer löschen"])
 end
 
@@ -447,27 +419,11 @@ SlashCmdList.COREBAKERS = function(msg)
     msg = C.Lower((msg or ""):match("^%s*(.-)%s*$"))
     if msg == "" then
         ns.UI.Open()
-    elseif msg == "berufe" or msg == "professions" or msg == "prof" then
-        ns.UI.Open("prof")
-    elseif msg == "twinks" or msg == "alts" then
-        ns.UI.Open("alts")
-    elseif msg == "schlüssel" or msg == "schluessel" or msg == "keys" then
-        ns.UI.Open("keys")
-    elseif msg == "optionen" or msg == "options" then
-        ns.UI.Open("opt")
-    elseif msg == "karte" or msg == "map" then
-        S.opt.sharePos = not S.opt.sharePos
-        if not S.opt.sharePos then ns.Map.StopSharing() end
-        ns.Print("%s: %s", L["Eigene Position teilen"], OnOff(S.opt.sharePos))
-    elseif msg == "sync" then
-        ns.Comm.SyncNow()
     elseif msg == "debug" then
         ns.debugMode = true
         local lines = Report(true)
         S.db.diag = lines
         ShowReport(lines)
-    elseif msg == "speicher" or msg == "memory" then
-        MemoryCheck()
     elseif msg == "test" or msg:match("^test%s+%d+$") then -- load test
         ns.Test.Start(msg:match("%d+"))
     elseif msg == "reset" then

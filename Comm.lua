@@ -15,7 +15,7 @@ local tinsert, tremove, concat = table.insert, table.remove, table.concat
 -- S<since> asks for changes since then
 -- N<name>:<sections> asks for sections, e.g. "PK"
 -- D<id><part><parts><piece> data; joined pieces are <name>:<section><rev><payload>
--- Q<map> asks for positions on that map, Q alone for all maps
+-- Q<map> asks for positions on that map
 -- P<map><x><y> own position, P alone hides it
 local PREFIX = ns.PREFIX
 local BURST, RATE = 6, 1
@@ -41,33 +41,15 @@ M.online = {} -- key -> last time this addon user was heard of
 
 local RES = Enum.SendAddonMessageResult
 local R_THROTTLE = { [RES.AddonMessageThrottle] = true, [RES.ChannelThrottle] = true }
-local resName = {}
-for k, v in pairs(RES) do resName[v] = k end
-local resCount = {}
 
 -- AreOutgoingAddonChatMessagesRestricted is always true on Forever, GUILD messages still work
 local function Restricted()
     return C_ChatInfo.InChatMessagingLockdown() == true
 end
 
-local function ResText(res)
-    return tostring(res) .. (resName[res] and (" " .. resName[res]) or "")
-end
-
-function M.Flags()
-    local last = M.lastResult
-    local counts = {}
-    for res, n in pairs(resCount) do counts[#counts + 1] = ResText(res) .. " x" .. n end
-    table.sort(counts)
-    return Restricted(), last == nil and "-" or ResText(last), #counts > 0 and concat(counts, ", ") or "-"
-end
-
 -- Returns true when sent, "throttle" or "lock" to retry later, false when dropped
 local function SendRaw(msg)
-    local ok, res = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD")
-    if not ok then res = "error" end
-    M.lastResult = res
-    resCount[res] = (resCount[res] or 0) + 1
+    local _, res = pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD")
     if res == RES.Success then
         stats.sentN = stats.sentN + 1
         stats.sentB = stats.sentB + #msg
@@ -301,7 +283,7 @@ function M.SyncRequest()
     end
 end
 
--- /baker sync and the options button
+-- Button under Options
 function M.SyncNow()
     if not ns.guild then
         ns.Print(L["Du bist in keiner Gilde."])
@@ -596,8 +578,8 @@ local HANDLERS = {
     P = function(text, sender, isSelf) ns.Map.OnPos(text, sender, isSelf) end,
 }
 
-function M.OnMessage(prefix, text, channel, sender)
-    if C.Safe(prefix) ~= PREFIX or C.Safe(channel) ~= "GUILD" or not ns.guild then return end
+function M.OnMessage(text, channel, sender)
+    if C.Safe(channel) ~= "GUILD" or not ns.guild then return end
     text, sender = C.Safe(text), C.Safe(sender)
     if type(text) ~= "string" or type(sender) ~= "string" or text == "" then return end
     local senderKey = C.Key(sender)

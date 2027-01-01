@@ -12,9 +12,11 @@ local concat, sort = table.concat, table.sort
 local MOVES = 7 -- positions per second
 local ROUND = 25 -- seconds between full rounds
 local POOL = 250 -- recipes per profession
+local RAID, ONYXIA = 40, 2159 -- so many of them are in Onyxia's Lair
 
 local members, pos = {}, {} -- pos: key -> { x, y } in 1/1000 of the map
 local fed, seconds, mapID = 0, 0, nil
+local raid = 0 -- the first ones in members
 
 local function Pool(line)
     local ids, have = {}, {}
@@ -131,25 +133,33 @@ local function Feed(key)
     C.Put(t, p[1])
     C.Put(t, p[2])
     fed = fed + 1
-    ns.Comm.OnMessage(ns.PREFIX, concat(t), "GUILD", key)
+    ns.Comm.OnMessage(concat(t), "GUILD", key)
 end
 
 local function Tick()
     seconds = seconds + 1
     for _ = 1, MOVES do
-        local key = members[random(1, #members)]
+        local key = members[random(raid + 1, #members)]
         local p = pos[key]
         p[1] = max(0, min(1000, p[1] + random(-8, 8)))
         p[2] = max(0, min(1000, p[2] + random(-8, 8)))
         Feed(key)
     end
     if seconds % ROUND == 0 then
-        for _, key in ipairs(members) do
-            C_Timer.After(0.3 + random() * 1.2, function() Feed(key) end)
+        for i = raid + 1, #members do
+            C_Timer.After(0.3 + random() * 1.2, function() Feed(members[i]) end)
         end
     end
     if seconds % 300 == 0 then
         ns.Print(L["Lasttest läuft noch, der Versand ist gesperrt. /reload beendet ihn."])
+    end
+end
+
+local function ToRaid()
+    local zone = C_Map.GetAreaInfo(ONYXIA)
+    for i = 1, raid do
+        local m = ns.G.roster[members[i]]
+        if m then m.online, m.zone = true, zone end
     end
 end
 
@@ -163,7 +173,7 @@ function T.Start(n)
         ns.Print(L["Du bist in keiner Gilde."])
         return
     end
-    n = max(1, min(floor(tonumber(n) or 70), 200))
+    n = max(1, min(floor(tonumber(n) or 110), 200))
     local _, order = ns.G.Roster()
     for _, key in ipairs(order) do
         if #members >= n then break end
@@ -178,11 +188,20 @@ function T.Start(n)
     S.SetTestData(MakeData())
     ns.OnData()
     mapID = C.Safe(C_Map.GetBestMapForUnit("player"))
-    for _, key in ipairs(members) do pos[key] = { random(100, 900), random(100, 900) } end
-    for _, key in ipairs(members) do Feed(key) end
+    raid = min(RAID, floor(#members / 2))
+    local rebuild = ns.G.Rebuild
+    function ns.G.Rebuild()
+        rebuild()
+        ToRaid()
+    end
+    ToRaid()
+    for i = raid + 1, #members do
+        pos[members[i]] = { random(100, 900), random(100, 900) }
+        Feed(members[i])
+    end
     C_Timer.NewTicker(1, Tick)
-    ns.Print(L["Lasttest: %d Gildenmitglieder ohne Addon bekommen Testdaten und stehen auf deiner Karte. Nichts wird gesendet oder gespeichert. /reload beendet den Test."],
-        #members)
+    ns.Print(L["Lasttest: %d Gildenmitglieder ohne Addon bekommen Testdaten, %d davon stehen in Onyxias Hort und die anderen auf deiner Karte. Nichts wird gesendet oder gespeichert. /reload beendet den Test."],
+        #members, raid)
 end
 
 function T.Info()

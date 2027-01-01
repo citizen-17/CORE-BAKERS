@@ -5,7 +5,6 @@ local _, ns = ...
 local C, S, L = ns.C, ns.S, ns.L
 local U = {}
 ns.UI = U
-U.diag = {}
 
 local floor, max, min, format = math.floor, math.max, math.min, string.format
 local ROW = 18
@@ -23,7 +22,7 @@ local tab, panel, list, header, opts, footer, search
 local viewButtons = {}
 local current = "prof"
 local query = ""
-local dirty, refreshTimer, searchTimer = true, nil, nil
+local refreshTimer, searchTimer
 local layoutView
 
 local function CF() return CommunitiesFrame end
@@ -83,8 +82,9 @@ local function ShowTarget()
     -- The /w line must fit the 255 bytes of a chat line, links included
     w.prefix = SLASH_WHISPER1 .. " " .. key .. " "
     w.edit:SetMaxBytes(255 - #w.prefix)
-    local name = ns.G.ClassName(key)
-    if not ns.G.Online(key) then name = name .. " |cff8c8c8c(" .. L["offline"] .. ")|r" end
+    local name, note = ns.G.ClassName(key), w.about[key]
+    if not ns.G.Online(key) then note = L["offline"] end
+    if note ~= key then name = name .. " |cff8c8c8c(" .. note .. ")|r" end
     w.title:SetText(format(L["Flüstern an %s"], name))
     local many = #w.targets > 1
     w.prev:SetShown(many)
@@ -208,22 +208,32 @@ local function BuildWhisper()
     w:SetScript("OnEvent", HideWhisper)
 end
 
--- keys: whom to whisper, online first; recipeID adds a request with its link; first: whom to start with
+-- keys: whom to whisper, each player once: online, then online with another character, then offline.
+-- recipeID adds a request with its link; first: whom to start with
 function U.Whisper(keys, recipeID, recipeName, first)
     if Blocked() then return end
-    local targets, index = {}, 1
-    for pass = 1, 2 do
+    local reach, targets, about = ns.G.Reach(), {}, {}
+    local function Target(k)
+        local on = reach[k]
+        return on and not S.OwnInGuild(on) and on or k
+    end
+    for pass = 1, 3 do
         for _, k in ipairs(keys) do
-            if not S.OwnInGuild(k) and (ns.G.Online(k) and 1 or 2) == pass then
-                targets[#targets + 1] = k
-                if k == first then index = #targets end
+            local on, to = reach[k], Target(k)
+            if pass == (on == k and 1 or on and 2 or 3) and not about[to] and not S.OwnInGuild(to) then
+                targets[#targets + 1] = to
+                about[to] = k
             end
         end
     end
     if #targets == 0 then return end
+    local index = 1
+    for i, to in ipairs(targets) do
+        if first and to == Target(first) then index = i end
+    end
     if not whisper then BuildWhisper() end
     local w = whisper
-    w.targets, w.index = targets, index
+    w.targets, w.about, w.index = targets, about, index
     ShowTarget()
     local text = ""
     if recipeID then
@@ -581,11 +591,7 @@ local function MarkViewButtons()
 end
 
 function U.Refresh()
-    if not panel or not panel:IsShown() then
-        dirty = true
-        return
-    end
-    dirty = false
+    if not panel or not panel:IsShown() then return end
     local V = ns.Views
     local v = V.views[current]
     MarkViewButtons()
@@ -596,7 +602,7 @@ function U.Refresh()
         if not opts.built then V.BuildOptions(opts) end
         opts:Show()
         V.RefreshOptions(opts)
-        footer:SetText(V.Stats())
+        footer:SetText("")
         return
     end
     opts:Hide()
@@ -642,20 +648,18 @@ function U.RefreshAround(d)
     list:SetOffset(i - at)
 end
 
+-- The open page follows 0.5 s later, or once the roster may be read again
 function U.MarkDirty()
-    dirty = true
-    if panel and panel:IsShown() and not refreshTimer then
-        refreshTimer = true
-        C_Timer.After(0.5, function()
-            refreshTimer = nil
-            if dirty then U.Refresh() end
-        end)
-    end
+    if refreshTimer or not panel or not panel:IsShown() then return end
+    refreshTimer = true
+    C_Timer.After(max(0.5, ns.G.Wait()), function()
+        refreshTimer = nil
+        if ns.G.Wait() > 0 then U.MarkDirty() else U.Refresh() end
+    end)
 end
 
 function U.Select(view)
     local views = ns.Views.views
-    if not views[view] then view = "prof" end
     current = view
     layoutView = nil
     -- A recipe finds nothing on the pages that search for names, so a new prompt starts empty
@@ -748,14 +752,6 @@ local function BuildPanel()
     panel:HookScript("OnHide", HideWhisper)
 end
 
-local function ModeName()
-    local mode = CF():GetDisplayMode()
-    for name, t in pairs(COMMUNITIES_FRAME_DISPLAY_MODES) do
-        if t == mode then return name end
-    end
-    return tostring(mode)
-end
-
 local function SetBlizzardTabsUnchecked()
     local f = CF()
     for _, k in ipairs(TAB_ORDER) do
@@ -764,7 +760,7 @@ local function SetBlizzardTabsUnchecked()
     end
 end
 
-function U.ShowPanel(view)
+function U.ShowPanel()
     local f = CF()
     if not f or not tab or not tab:IsShown() then return end
     if not panel then BuildPanel() end
@@ -774,34 +770,17 @@ function U.ShowPanel(view)
         panel.title:SetText("TEST")
         panel.title:SetTextColor(1, 0.25, 0.25)
     end
-    local ok, err = pcall(RaiseAbove)
-    if not ok then panel:SetFrameLevel(f:GetFrameLevel() + 100) end
+    if not pcall(RaiseAbove) then panel:SetFrameLevel(f:GetFrameLevel() + 100) end
     panel:Show()
-    local d = U.diag
-    d.at, d.mode, d.err, d.closedBy, d.closedAfter = GetTime(), ModeName(), (not ok) and tostring(err) or nil, nil, nil
-    d.strata, d.level = panel:GetFrameStrata(), panel:GetFrameLevel()
-    C_Timer.After(0, function()
-        d.w, d.h, d.vis = floor((panel:GetWidth() or 0) + 0.5), floor((panel:GetHeight() or 0) + 0.5), panel:IsVisible()
-    end)
     tab:SetChecked(true)
     SetBlizzardTabsUnchecked()
     ns.G.Request()
-    U.Select(view or current)
+    U.Select(current)
 end
 
-function U.HidePanel(reason)
-    if panel and panel:IsShown() then
-        panel:Hide()
-        if U.diag.at then U.diag.closedBy, U.diag.closedAfter = reason or "?", GetTime() - U.diag.at end
-    end
+function U.HidePanel()
+    if panel then panel:Hide() end
     if tab then tab:SetChecked(false) end
-end
-
-function U.State()
-    local f = CF()
-    return U.inited and true or false, (tab ~= nil and tab:IsShown()) and true or false,
-        U.entriesHooked and true or false, (f ~= nil and f:IsShown()) and true or false,
-        (f ~= nil and f.GuildInfoTab ~= nil and f.GuildInfoTab:IsShown()) and true or false
 end
 
 local function UpdateTab()
@@ -811,7 +790,7 @@ local function UpdateTab()
     local show = info ~= nil and info:IsShown() and ns.guild ~= nil
     tab:SetShown(show and true or false)
     if not show then
-        U.HidePanel(L["Reiter weg"])
+        U.HidePanel()
         return
     end
     local last
@@ -885,17 +864,17 @@ function U.InitCommunities()
     tab:Hide()
     -- Hooks only: calling SetDisplayMode from addon code would taint the frame
     hooksecurefunc(f, "UpdateCommunitiesTabs", UpdateTab)
-    hooksecurefunc(f, "SetDisplayMode", function() U.HidePanel("SetDisplayMode") end)
+    hooksecurefunc(f, "SetDisplayMode", U.HidePanel)
     f:HookScript("OnShow", function()
         ns.G.Request()
         UpdateTab()
     end)
-    f:HookScript("OnHide", function() U.HidePanel(L["Fenster zu"]) end)
+    f:HookScript("OnHide", U.HidePanel)
     HookEntries()
     UpdateTab()
 end
 
-function U.Open(view)
+function U.Open()
     if not ns.guild then
         ns.Print(L["Du bist in keiner Gilde."])
         return
@@ -907,7 +886,7 @@ function U.Open(view)
     C_Timer.After(0, function()
         UpdateTab()
         if tab and tab:IsShown() then
-            U.ShowPanel(view)
+            U.ShowPanel()
         else
             ns.Print(L["Links im Fenster die Gilde auswählen, dann rechts den Reiter CORE BAKERS anklicken."])
         end

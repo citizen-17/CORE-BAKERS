@@ -6,28 +6,39 @@ local C, S, L = ns.C, ns.S, ns.L
 local P = {}
 ns.Map = P
 
-local GetTime, random, floor, abs, max, min, sort = GetTime, math.random, math.floor, math.abs, math.max, math.min, table.sort
+local GetTime, random, floor, ceil, abs = GetTime, math.random, math.floor, math.ceil, math.abs
+local max, min, sort = math.max, math.min, table.sort
 
 local PIN = 11.5 -- at 100 % as big as the game's group dots
+local GATE, GATE_TEXT = 19, 12 -- symbol at an entrance and its number
+local SMALL, SMALL_TEXT = 13.5, 9 -- for dungeons with less than MANY members
+local MANY = 10
+local GATE_MIN = 80 -- percent, below that its number is hard to read
 local PIN_LEVEL = 9500 -- above every map pin, the game's own stop at 9000
+local GATE_LEVEL = 9400 -- symbols lie below the dots
 local SCALE_MIN, SCALE_MAX, SCALE_STEP = 50, 200, 10 -- percent
 local LIST_MAX = 15 -- names in a tooltip, rows in a menu before it scrolls
+local GATE_LIST = 60 -- names in the tooltip of a symbol, two columns
 local STALE = 60
 local WATCH = 35
 local ASK_EVERY = 25
 local ASK_CHECK = 5
+local ROSTER_EVERY = 60
+local ROSTER_WAIT = 3 -- by then the roster has arrived
 local MOVE = 0.004 -- x + y on a watched map, as a share of the map
 
 local positions = {}
-local watch, watchAll = {}, 0
+local watch = {}
 local sentOn = {}
 local mine = {}
-local last = { x = -1, y = -1 }
+local lastMap -- of the last position sent
 local ticker, forcePending
-local asked, askedAll = {}, -100
+local asked = {}
 local viewTicker, askPending
 local pinOf, pinCount, pool, rects = {}, 0, {}, {}
 local dirty, refreshPending, fullPending = {}, nil, nil
+local entrances, raids, gates, gateCount = nil, {}, {}, 0
+local rosterAsked, zonesOld = -1000, nil
 
 local function Continent(map)
     local ok, cont = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(0.5, 0.5))
@@ -68,6 +79,25 @@ local function Project(e, mapID)
     end
 end
 
+-- Zone name -> entrance of the dungeon or raid
+local function Entrances()
+    if not entrances then
+        entrances = {}
+        for i, d in ipairs(ns.ENTRANCES) do
+            local gate = { m = d[1], x = d[2] / 1000, y = d[3] / 1000, n = 0 }
+            gates[i] = gate
+            for j = 4, #d do
+                local name = C_Map.GetAreaInfo(abs(d[j]))
+                if name then
+                    entrances[name] = gate
+                    if d[j] < 0 then raids[name] = true end
+                end
+            end
+        end
+    end
+    return entrances
+end
+
 local function MyPos()
     local okI, inInstance = pcall(IsInInstance)
     if okI and C.Safe(inInstance) then return nil end
@@ -81,17 +111,15 @@ local function MyPos()
     return m, floor(x * 1000 + 0.5), floor(y * 1000 + 0.5)
 end
 
--- nil map: asked for all maps
 local function SeenOn(map)
     local m, x, y = MyPos()
     if not m then return false end
-    if not map then return true end
     mine.m, mine.x, mine.y = m, x / 1000, y / 1000
     return Project(mine, map) ~= nil
 end
 
 local function Watching(now)
-    local any = watchAll > now
+    local any = false
     for map, untilT in pairs(watch) do
         if untilT > now then
             any = true
@@ -110,13 +138,9 @@ local function Tick(force)
         return
     end
     local m, x, y = MyPos()
-    local seen, moved = false, force == true or (m ~= nil and m ~= last.m)
+    local seen, moved = false, force == true or (m ~= nil and m ~= lastMap)
     if m then
         mine.m, mine.x, mine.y = m, x / 1000, y / 1000
-        if watchAll > now then
-            seen = true
-            if abs(x - last.x) + abs(y - last.y) >= MOVE * 1000 then moved = true end
-        end
         for map in pairs(watch) do
             local vx, vy = Project(mine, map)
             if vx then
@@ -127,14 +151,14 @@ local function Tick(force)
         end
     end
     if not seen then
-        if last.m then
-            last.m = nil
+        if lastMap then
+            lastMap = nil
             ns.Comm.Hi("P")
         end
         return
     end
     if not moved then return end
-    last.m, last.x, last.y = m, x, y
+    lastMap = m
     for map in pairs(watch) do
         local vx, vy = Project(mine, map)
         if vx then
@@ -150,15 +174,11 @@ local function Tick(force)
 end
 
 function P.OnQuery(text, isSelf)
-    local map
-    if #text > 1 then
-        map = C.Get(text, 2)
-        if not map then return end
-    end
-    local now = GetTime()
-    if map then asked[map] = now else askedAll = now end
+    local map, now = C.Get(text, 2), GetTime()
+    if not map then return end
+    if S.opt.showPins then asked[map] = now end -- else ask again when they are shown
     if isSelf or not S.opt.sharePos then return end
-    if map then watch[map] = now + WATCH else watchAll = now + WATCH end
+    watch[map] = now + WATCH
     if not ticker then ticker = C_Timer.NewTicker(4, Tick) end
     if not forcePending and SeenOn(map) then
         forcePending = true
@@ -172,10 +192,9 @@ end
 function P.StopSharing()
     wipe(watch)
     wipe(sentOn)
-    watchAll = 0
     if ticker then ticker:Cancel(); ticker = nil end
-    if last.m then
-        last.m = nil
+    if lastMap then
+        lastMap = nil
         ns.Comm.Hi("P")
     end
 end
@@ -185,12 +204,7 @@ local function Schedule()
     refreshPending = true
     C_Timer.After(1, function()
         refreshPending = nil
-        if fullPending then
-            fullPending = nil
-            P.Refresh()
-        else
-            P.Update()
-        end
+        if fullPending then P.Refresh() else P.Update() end
     end)
 end
 
@@ -205,7 +219,8 @@ local function Changed()
 end
 
 function P.OnPos(text, sender, isSelf)
-    if isSelf or not S.opt.showPins then return end
+    -- Hidden dots stay up to date while the map is open
+    if isSelf or not S.opt.showPins and not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
     local key = C.Key(sender)
     if not key then return end
     if #text == 1 then
@@ -266,10 +281,31 @@ local function Ask()
     local map = WorldMapFrame:GetMapID()
     if not map then return end
     local now = GetTime()
-    if now - max(asked[map] or -100, askedAll) < ASK_EVERY - ASK_CHECK then return end
+    if now - (asked[map] or -100) < ASK_EVERY - ASK_CHECK then return end
     if not SomeoneToAsk() then return end
     asked[map] = now
     ns.Comm.Hi("Q" .. C.Num(map))
+end
+
+-- Members in a dungeon or raid send nothing, but the guild roster names their zone, as of the last request.
+-- If that was too long ago, the symbols wait for the answer.
+local function AskRoster()
+    local now = GetTime()
+    if now - rosterAsked < ROSTER_EVERY then return end
+    if now - rosterAsked > ROSTER_EVERY * 2 then zonesOld = true end
+    rosterAsked = now
+    ns.G.Request()
+    C_Timer.After(ROSTER_WAIT, function()
+        zonesOld = nil
+        if not viewTicker then return end
+        ns.G.Roster()
+        P.Update()
+    end)
+end
+
+local function Poll()
+    AskRoster()
+    Ask()
 end
 
 local function CanvasScale()
@@ -282,50 +318,112 @@ end
 function P.PinScale()
     local s = tonumber(S.opt.dotScale) or 100
     if s < SCALE_MIN then s = SCALE_MIN elseif s > SCALE_MAX then s = SCALE_MAX end
-    return s, SCALE_MIN, SCALE_MAX, SCALE_STEP
+    return s
 end
 
 local function PinSize()
     return PIN * P.PinScale() / 100 / CanvasScale()
 end
 
-local near = {}
+local function GateScale()
+    return max(P.PinScale(), GATE_MIN) / 100 / CanvasScale()
+end
 
--- Keys of the dots that overlap this one, itself included, by name
-local function Stack(p)
-    wipe(near)
-    local size = PinSize()
-    local lim = size * size
-    for key, q in pairs(pinOf) do
-        local dx, dy = q.px - p.px, q.py - p.py
-        if dx * dx + dy * dy < lim then near[#near + 1] = key end
+-- For members in the zone of a dungeon by the guild roster. A position they sent themselves is newer.
+local function IsInside(key, m, now)
+    if not m.online or key == ns.me then return false end
+    local e = positions[key]
+    return not e or now - e.t > STALE
+end
+
+local function Overlap(p, q, size, shift)
+    local dx, dy = q.px - p.px + shift, q.py - p.py + shift
+    return dx * dx + dy * dy < size * size
+end
+
+local function ByZone(a, b)
+    return a.zone < b.zone
+end
+
+-- Members under a pin by name: one list for overlapping dots, one per dungeon for overlapping symbols
+local function Lists(p)
+    local lists = {}
+    if p.gate then
+        local now, half = GetTime(), GateScale() / 2
+        for key, m in pairs(ns.G.roster) do
+            local gate = entrances[m.zone]
+            local q = gate and gate.pin
+            if q and q:IsShown() and Overlap(p, q, (p.size + q.size) * half, (q.size - p.size) * half)
+                and IsInside(key, m, now) then
+                local list = lists[m.zone]
+                if not list then
+                    list = { zone = m.zone }
+                    lists[m.zone] = list
+                    lists[#lists + 1] = list
+                end
+                list[#list + 1] = key
+            end
+        end
+        sort(lists, ByZone)
+    else
+        local list, size = {}, PinSize()
+        for key, q in pairs(pinOf) do
+            if Overlap(p, q, size, 0) then list[#list + 1] = key end
+        end
+        lists[1] = list
     end
-    sort(near)
-    return near
+    for _, list in ipairs(lists) do sort(list) end
+    return lists
+end
+
+local function MemberTip(key)
+    GameTooltip:AddLine(ns.G.ClassName(key))
+    ns.Views.RosterLine(GameTooltip, key)
+    for _, l in ipairs(ns.Views.MemberLines(key)) do
+        GameTooltip:AddLine(l[1], l[2], l[3], l[4], l[5])
+    end
+    local e = pinOf[key] and positions[key]
+    if e then
+        GameTooltip:AddLine(string.format(L["Position vor %d s"], floor(GetTime() - e.t)), 0.55, 0.55, 0.55)
+    end
+end
+
+local function DotTip(list)
+    local t = ns.G.TextColor()
+    GameTooltip:AddLine(string.format(L["%d Mitglieder"], #list), t[1], t[2], t[3])
+    for i = 1, min(#list, LIST_MAX) do GameTooltip:AddLine(ns.Views.NameLevel(list[i])) end
+    return #list - LIST_MAX
+end
+
+local function GateTip(lists)
+    local t, left, more = ns.G.TextColor(), GATE_LIST, 0
+    for _, list in ipairs(lists) do
+        local n = min(#list, left)
+        local rows = floor((n + 1) / 2)
+        GameTooltip:AddDoubleLine(list.zone, #list > 1 and string.format(L["%d Mitglieder"], #list) or "",
+            t[1], t[2], t[3], 1, 1, 1)
+        for i = 1, rows do
+            GameTooltip:AddDoubleLine(ns.G.ClassName(list[i]), i + rows <= n and ns.G.ClassName(list[i + rows]) or "")
+        end
+        left, more = left - n, more + #list - n
+    end
+    return more
 end
 
 local function PinEnter(self)
-    local keys = Stack(self)
+    if self.gate then P.Update() end -- so the names match the number
+    local lists = Lists(self)
+    if not lists[1] or not self:IsShown() then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if #keys > 1 then
-        local t = ns.G.TextColor()
-        GameTooltip:AddLine(string.format(L["%d Mitglieder"], #keys), t[1], t[2], t[3])
-        for i = 1, min(#keys, LIST_MAX) do GameTooltip:AddLine(ns.Views.NameLevel(keys[i])) end
-        if #keys > LIST_MAX then
-            GameTooltip:AddLine(string.format(L["und %d weitere"], #keys - LIST_MAX), 0.55, 0.55, 0.55)
-        end
+    local more = 0
+    if #lists == 1 and #lists[1] == 1 then
+        MemberTip(lists[1][1])
+    elseif self.gate then
+        more = GateTip(lists)
     else
-        local key = self.key
-        GameTooltip:AddLine(ns.G.ClassName(key))
-        ns.Views.RosterLine(GameTooltip, key)
-        for _, l in ipairs(ns.Views.MemberLines(key)) do
-            GameTooltip:AddLine(l[1], l[2], l[3], l[4], l[5])
-        end
-        local e = positions[key]
-        if e then
-            GameTooltip:AddLine(string.format(L["Position vor %d s"], floor(GetTime() - e.t)), 0.55, 0.55, 0.55)
-        end
+        more = DotTip(lists[1])
     end
+    if more > 0 then GameTooltip:AddLine(string.format(L["und %d weitere"], more), 0.55, 0.55, 0.55) end
     if not ns.testMode then GameTooltip:AddLine(L["Rechtsklick: anflüstern oder einladen"], 0.55, 0.55, 0.55) end
     GameTooltip:Show()
 end
@@ -340,6 +438,7 @@ local INVITES = { INVITE = PARTY_INVITE, SUGGEST_INVITE = SUGGEST_INVITE, REQUES
 local function MemberMenu(desc, key)
     local m = ns.G.roster[key]
     desc:CreateButton(WHISPER, function() ns.UI.Whisper({ key }) end)
+    if GroupKeys()[key] then return end
     local ok, kind = pcall(GetDisplayedInviteType, m and m.guid)
     kind = ok and C.Safe(kind)
     if not INVITES[kind] then -- the game's rule without its group data
@@ -356,25 +455,28 @@ local function MemberMenu(desc, key)
     end)
 end
 
--- Overlapping dots: one submenu per member
-local function PinMenu(_, root, keys)
-    if #keys == 1 then
-        root:CreateTitle(ns.G.ClassName(keys[1]))
-        MemberMenu(root, keys[1])
+-- Several members: one submenu each
+local function PinMenu(_, root, lists)
+    local first, n = lists[1], 0
+    if #lists == 1 and #first == 1 then
+        root:CreateTitle(ns.G.ClassName(first[1]))
+        MemberMenu(root, first[1])
         return
     end
-    root:CreateTitle(string.format(L["%d Mitglieder"], #keys))
-    for _, key in ipairs(keys) do MemberMenu(root:CreateButton(ns.Views.NameLevel(key)), key) end
-    if #keys > LIST_MAX then root:SetScrollMode(LIST_MAX * 20) end
+    for _, list in ipairs(lists) do
+        root:CreateTitle(list.zone or string.format(L["%d Mitglieder"], #list))
+        for _, key in ipairs(list) do MemberMenu(root:CreateButton(ns.Views.NameLevel(key)), key) end
+        n = n + #list
+    end
+    if n > LIST_MAX then root:SetScrollMode(LIST_MAX * 20) end
 end
 
 local function PinClick(self, button)
-    if button ~= "RightButton" or not self.key or ns.testMode then return end
+    if button ~= "RightButton" or ns.testMode then return end
     GameTooltip:Hide()
-    local keys = {}
-    for i, key in ipairs(Stack(self)) do keys[i] = key end
+    local lists = Lists(self)
     -- A menu goes 500 levels above its owner, so a pin would push it past the 10000 cap
-    MenuUtil.CreateContextMenu(WorldMapFrame, PinMenu, keys)
+    if lists[1] then MenuUtil.CreateContextMenu(WorldMapFrame, PinMenu, lists) end
 end
 
 local function Drop(key)
@@ -389,6 +491,10 @@ end
 
 local function Release()
     for key in pairs(pinOf) do Drop(key) end
+    for _, gate in ipairs(gates) do
+        if gate.pin then gate.pin:Hide() end
+    end
+    gateCount = 0
 end
 
 -- White circle with a soft edge, 64 x 64
@@ -403,6 +509,23 @@ local function Disc(p, sub)
     return t
 end
 
+local function NewPin(canvas)
+    local p = CreateFrame("Button", nil, canvas)
+    p.edge = Disc(p, 0)
+    p.edge:SetAllPoints()
+    p.edge:SetVertexColor(0, 0, 0, 0.9)
+    p.ring = Disc(p, 1)
+    p.ring:SetPoint("CENTER")
+    p.inner = Disc(p, 2)
+    p.inner:SetPoint("CENTER")
+    p.inner:SetVertexColor(0, 0, 0, 0.9)
+    p:RegisterForClicks("RightButtonUp")
+    p:SetScript("OnClick", PinClick)
+    p:SetScript("OnEnter", PinEnter)
+    p:SetScript("OnLeave", PinLeave)
+    return p
+end
+
 local function SizePin(p, size)
     p:SetSize(size, size)
     p.ring:SetSize(size * 0.86, size * 0.86)
@@ -413,24 +536,83 @@ end
 local function Acquire(canvas)
     local p = table.remove(pool)
     if not p then
-        p = CreateFrame("Button", nil, canvas)
-        p.edge = Disc(p, 0)
-        p.edge:SetAllPoints()
-        p.edge:SetVertexColor(0, 0, 0, 0.9)
-        p.ring = Disc(p, 1)
-        p.ring:SetPoint("CENTER")
-        p.inner = Disc(p, 2)
-        p.inner:SetPoint("CENTER")
-        p.inner:SetVertexColor(0, 0, 0, 0.9)
+        p = NewPin(canvas)
         p.dot = Disc(p, 3)
         p.dot:SetPoint("CENTER")
-        p:RegisterForClicks("RightButtonUp")
-        p:SetScript("OnClick", PinClick)
-        p:SetScript("OnEnter", PinEnter)
-        p:SetScript("OnLeave", PinLeave)
     end
     if p:GetParent() ~= canvas then p:SetParent(canvas) end
     return p
+end
+
+-- With room around it, or the pixel grid cuts more off one side of the disc than off the other
+local function GateDisc(t, size)
+    t:SetTexture(DOT, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+    t:SetTexCoord(-0.1, 1.1, -0.1, 1.1)
+    t:ClearAllPoints()
+    t:SetPoint("CENTER")
+    t:SetSize(size * 1.2, size * 1.2)
+end
+
+local function NewGate(gate, canvas)
+    local p = NewPin(canvas)
+    p.red = Disc(p, 3)
+    p.red:SetVertexColor(0.85, 0, 0, 1)
+    p.num = p:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    p.gate, gate.pin = gate, p
+    return p
+end
+
+-- Edge, ring and gap as on a dot, a little wider because these discs are softer
+local function SizeGate(p, big)
+    p.big, p.size, p.textSize = big, big and GATE or SMALL, big and GATE_TEXT or SMALL_TEXT
+    p:SetSize(p.size, p.size)
+    GateDisc(p.edge, p.size)
+    GateDisc(p.ring, p.size - 2)
+    GateDisc(p.inner, p.size - 5)
+    GateDisc(p.red, p.size - 7)
+    local font, _, flags = p.num:GetFont()
+    p.num:SetFont(font, p.textSize, flags)
+end
+
+-- The game draws the view of the map from whole pixel to whole pixel, which moves everything in it by up to half
+-- a pixel, except text. Returns the place that ends up on pixel n.
+local function InView(n, low, size)
+    local first, last = floor(low + 0.5), floor(low + size + 0.5)
+    return last > first and low + (n - first) * size / (last - first) or n
+end
+
+-- Where the digits end in the font, which is 2048 high
+local RIGHT = { [0] = 851, 623, 845, 855, 851, 864, 854, 855, 858, 858 }
+
+-- Text is drawn on whole pixels. Returns how far the middle of a number is right of and above the pixel it is put on.
+local function Middle(n, px)
+    local left = (n == 1 or n > 9 and n < 20) and 0.125 or 0.03 -- the tip of a 1 is thin
+    local right = floor(RIGHT[n % 10] * px / 32 + 0.5) / 64
+    local step = n > 9 and floor(0.456 * px) + 1 or 0
+    return (step + left * px + right) / 2 - floor((step + ceil(right)) / 2) - 1, 0.355 * px - floor(0.8153 * px + 0.5)
+end
+
+-- Symbols are scaled as a whole because of the number and have the entrance at their top left corner.
+local function FitGates()
+    if gateCount == 0 then return end
+    local view, canvas, scale = WorldMapFrame.ScrollContainer, WorldMapFrame:GetCanvas(), GateScale()
+    local _, height = GetPhysicalScreenSize()
+    local all, one = height / 768 * view:GetEffectiveScale(), height / 768 * canvas:GetEffectiveScale() * scale
+    local left, bottom, w, h = view:GetRect()
+    if not left then left, bottom, w, h = 0, 0, 0, 0 end
+    local x0, y0 = (canvas:GetLeft() or 0) / scale * one, (canvas:GetTop() or 0) / scale * one
+    for _, gate in ipairs(gates) do
+        local p = gate.pin
+        if p and p:IsShown() then
+            local dx, dy = Middle(gate.n, floor(p.textSize * one + 0.5))
+            local x = floor(x0 + (p.px / scale + p.size / 2) * one - dx + 0.5)
+            local y = floor(y0 - (p.py / scale + p.size / 2) * one - dy + 0.5)
+            local cx, cy = InView(x + dx, left * all, w * all), InView(y + dy, bottom * all, h * all)
+            p:SetScale(scale)
+            p:SetPoint("CENTER", canvas, "TOPLEFT", (cx - x0) / one, (cy - y0) / one)
+            p.num:SetPoint("CENTER", (x + 0.5 - cx) / one, (y + 0.5 - cy) / one - p.textSize / 2)
+        end
+    end
 end
 
 local ctx = {}
@@ -444,6 +626,7 @@ local function Context()
     ctx.w, ctx.h = canvas:GetWidth(), canvas:GetHeight()
     ctx.size = PinSize()
     ctx.roster, ctx.group, ctx.gc, ctx.now = ns.G.roster, GroupKeys(), ns.G.Color(), GetTime()
+    Entrances()
     return ctx
 end
 
@@ -477,6 +660,38 @@ local function Place(key, c)
     p:SetPoint("CENTER", c.canvas, "TOPLEFT", p.px, -p.py)
 end
 
+-- One symbol per entrance with the number of members inside, big and red as soon as one of them is in a raid
+local function PlaceGates(c)
+    gateCount = 0
+    for _, gate in ipairs(gates) do gate.n, gate.raid = 0, false end
+    if not zonesOld then
+        for key, m in pairs(c.roster) do
+            local gate = entrances[m.zone]
+            if gate and IsInside(key, m, c.now) then
+                gate.n, gate.raid = gate.n + 1, raids[m.zone] or gate.raid
+            end
+        end
+    end
+    for i, gate in ipairs(gates) do
+        local x, y
+        if gate.n > 0 then x, y = Project(gate, c.mapID) end
+        if x then
+            local p, big = gate.pin or NewGate(gate, c.canvas), gate.raid or gate.n >= MANY
+            if p.big ~= big then SizeGate(p, big) end
+            p.px, p.py = x * c.w, y * c.h
+            p.num:SetText(gate.n)
+            p.ring:SetVertexColor(c.gc[1], c.gc[2], c.gc[3], 1)
+            p.red:SetShown(gate.raid)
+            p:SetFrameLevel(GATE_LEVEL + i) -- one each, so overlapping symbols do not mix
+            p:Show()
+            gateCount = gateCount + gate.n
+        elseif gate.pin then
+            gate.pin:Hide()
+        end
+    end
+    FitGates()
+end
+
 function P.Refresh()
     Release()
     wipe(dirty)
@@ -486,6 +701,7 @@ function P.Refresh()
     for key, e in pairs(positions) do
         if c.now - e.t > STALE * 2 then positions[key] = nil else Place(key, c) end
     end
+    PlaceGates(c)
 end
 
 function P.Update()
@@ -497,12 +713,13 @@ function P.Update()
         local e = positions[key]
         if not e or c.now - e.t > STALE then Drop(key) end
     end
+    PlaceGates(c)
 end
 
 function P.Rescale()
-    if pinCount == 0 then return end
     local size = PinSize()
     for _, p in pairs(pinOf) do SizePin(p, size) end
+    FitGates()
 end
 
 function P.SetPinScale(v)
@@ -511,7 +728,6 @@ function P.SetPinScale(v)
     if v == S.opt.dotScale then return end
     S.opt.dotScale = v
     P.Rescale()
-    ns.UI.MarkDirty()
 end
 
 local EMBLEMS = "Interface\\GuildFrame\\GuildEmblemsLG_01" -- 16 x 16 emblems
@@ -556,10 +772,10 @@ local function ButtonEnter(self)
     GameTooltip:AddLine("CORE BAKERS", t[1], t[2], t[3])
     GameTooltip:AddLine(L["Gildenmitglieder auf der Weltkarte"] .. ": " .. (S.opt.showPins and L["an"] or L["aus"]), 1, 1, 1)
     if S.opt.showPins then
-        GameTooltip:AddLine(string.format(L["Auf dieser Karte: %d"], pinCount), 0.75, 0.75, 0.75)
+        GameTooltip:AddLine(string.format(L["Auf dieser Karte: %d"], pinCount + gateCount), 0.75, 0.75, 0.75)
     end
     GameTooltip:AddLine(L["Klicken: ein- oder ausblenden"], 0.55, 0.55, 0.55)
-    GameTooltip:AddLine(string.format(L["Mausrad: Punkte größer oder kleiner (%d %%)"], (P.PinScale())), 0.55, 0.55, 0.55)
+    GameTooltip:AddLine(string.format(L["Mausrad: Punkte größer oder kleiner (%d %%)"], P.PinScale()), 0.55, 0.55, 0.55)
     GameTooltip:Show()
 end
 
@@ -640,10 +856,9 @@ function P.SetShowPins(v)
     if button then Paint() end
     if not v then
         if viewTicker then viewTicker:Cancel(); viewTicker = nil end
-        wipe(positions)
     elseif WorldMapFrame and WorldMapFrame:IsShown() and not ns.inInstance then
-        Ask()
-        if not viewTicker then viewTicker = C_Timer.NewTicker(ASK_CHECK, Ask) end
+        Poll()
+        if not viewTicker then viewTicker = C_Timer.NewTicker(ASK_CHECK, Poll) end
     end
     P.Refresh()
     ns.UI.MarkDirty()
@@ -663,8 +878,9 @@ end
 local function OnShow()
     UpdateButton()
     if ns.inInstance or not S.opt.showPins then return end
-    Ask()
-    if not viewTicker then viewTicker = C_Timer.NewTicker(ASK_CHECK, Ask) end
+    Poll()
+    if not viewTicker then viewTicker = C_Timer.NewTicker(ASK_CHECK, Poll) end
+    ns.G.Roster()
     P.Refresh()
 end
 
@@ -680,13 +896,13 @@ function P.Init()
     WorldMapFrame:HookScript("OnHide", OnHide)
     hooksecurefunc(WorldMapFrame, "OnMapChanged", MapChanged)
     hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", P.Rescale)
+    hooksecurefunc(WorldMapFrame, "OnCanvasPanChanged", FitGates)
 end
 
 function P.Pause()
     wipe(watch)
     wipe(sentOn)
-    watchAll = 0
-    last.m = nil
+    lastMap = nil
     if ticker then ticker:Cancel(); ticker = nil end
     if viewTicker then viewTicker:Cancel(); viewTicker = nil end
     Release()

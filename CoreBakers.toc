@@ -4,7 +4,7 @@
 ## Notes: Guild addon: professions and recipe search, alts, keys and guild members on the world map.
 ## Notes-deDE: Gilden-Addon: Berufe und Rezeptsuche, Twinks, Schlüssel und Gildenmitglieder auf der Weltkarte.
 ## Author: citizen-17
-## Version: 1.1.0
+## Version: 1.2.0
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1833524
 ## SavedVariables: CoreBakersDB

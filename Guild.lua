@@ -101,7 +101,7 @@ function G.Rebuild()
         local myGuid = C.Safe(UnitGUID("player"))
         local found = 0
         for i = 1, (type(total) == "number" and total or 0) do
-            local okI, name, rankName, rankIndex, level, _, zone, note, onote, online, _, class, _, _, _, _, _, guid =
+            local okI, name, rankName, _, level, _, zone, note, onote, online, _, class, _, _, _, _, _, guid =
                 pcall(GetGuildRosterInfo, i)
             local key = okI and C.Key(C.Safe(name))
             if key then
@@ -125,7 +125,6 @@ function G.Rebuild()
                 m.name = C.Safe(name)
                 m.zone = C.Safe(zone)
                 m.online = C.Safe(online) == true
-                m.rank = C.Safe(rankIndex)
                 guid = C.Safe(guid)
                 m.guid = guid
                 if guid and myGuid and guid == myGuid then G.selfKey = key end
@@ -166,6 +165,11 @@ function G.Roster()
     local age = GetTime() - builtAt
     if (dirty and age > 2) or age > 120 then G.Rebuild() end
     return roster, order
+end
+
+-- Seconds until G.Roster reads the latest update
+function G.Wait()
+    return dirty and max(0, builtAt + 2.1 - GetTime()) or 0
 end
 
 function G.Online(key)
@@ -309,20 +313,33 @@ function G.Groups()
     return groups, groupOf
 end
 
-function G.GroupOnline(g)
-    for _, key in ipairs(g.keys) do
-        if G.Online(key) then return true end
-    end
-    return false
-end
-
 function G.GroupOf(key)
     local _, of = G.Groups()
     local g = of[key]
     if g and #g.keys > 1 then return g end
 end
 
-local idx, idxKey = { byLine = {}, addon = 0, notes = 0 }, nil
+local reach, reachKey = {}, nil
+
+-- Member -> itself while online, else the character its player is on. Made once per roster update
+function G.Reach()
+    local list = G.Groups()
+    local k = groupsKey .. ":" .. stamp
+    if reachKey == k then return reach end
+    reachKey = k
+    wipe(reach)
+    for _, key in ipairs(order) do
+        if roster[key].online then reach[key] = key end
+    end
+    for _, g in ipairs(list) do
+        local on
+        for _, key in ipairs(g.keys) do on = on or reach[key] end
+        for _, key in ipairs(g.keys) do reach[key] = reach[key] or on end
+    end
+    return reach
+end
+
+local idx, idxKey = { byLine = {}, known = 0 }, nil
 
 function G.Crafters()
     G.Roster()
@@ -330,11 +347,11 @@ function G.Crafters()
     if idxKey == k then return idx end
     idxKey = k
     local byLine = {}
-    local addon, notes = 0, 0
+    local known = 0
     for _, key in ipairs(order) do
         local list = S.Profs(key)
         if list then
-            addon = addon + 1
+            known = known + 1
             for _, p in ipairs(list) do
                 if ns.PROF_NAME[p.line] then
                     local t = byLine[p.line]
@@ -345,7 +362,7 @@ function G.Crafters()
         elseif S.opt.notes then
             local info = G.NoteInfo(roster[key])
             if info and info.profs then
-                notes = notes + 1
+                known = known + 1
                 for line in pairs(info.profs) do
                     local t = byLine[line]
                     if not t then t = {}; byLine[line] = t end
@@ -354,7 +371,7 @@ function G.Crafters()
             end
         end
     end
-    idx.byLine, idx.addon, idx.notes = byLine, addon, notes
+    idx.byLine, idx.known = byLine, known
     return idx
 end
 

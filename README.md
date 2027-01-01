@@ -14,7 +14,7 @@ The search bar finds recipes on the Professions page and names on the Alts and K
 
 Click a column heading to sort by it. A second click reverses the order, a third one sorts online members first again. Each page keeps its sort order. Headings and highlights use the color of your guild tabard.
 
-Right-click a name to whisper that player in a small window. Right-click a recipe to whisper its crafters, online ones first, with a request and the recipe link already filled in. You can edit the text before sending. Click Send, or press Enter twice: the first Enter leaves the text box. Not in combat.
+Right-click a name to whisper that player in a small window. Right-click a recipe to whisper its crafters, online ones first, with a request and the recipe link already filled in. If someone is online with another character, the whisper goes to that one. You can edit the text before sending. Click Send, or press Enter twice: the first Enter leaves the text box. Not in combat.
 
 ## Professions
 
@@ -23,6 +23,7 @@ Right-click a name to whisper that player in a small window. Right-click a recip
 - Crafting professions of your guild (Blacksmithing, Leatherworking, Tailoring, Alchemy, Engineering, Enchanting) with skill level and number of recipes.
 - Lockpicking of your guild's rogues, with skill level.
 - Click a profession to collapse or expand it. It shows how many of its crafters are online.
+- Crafters who are online with another character count as online too. The list and the tooltip name that character.
 - Cooldowns of transmutes and Mooncloth: the recipe's tooltip shows for each crafter whether it is ready or how long is left ("in 14 h"). "unknown" means that the crafter has not opened their profession window with CORE BAKERS 1.0.0 or later yet.
 - Your recipes are read when you open your profession window. New recipes are added automatically.
 
@@ -44,7 +45,9 @@ Upper Blackrock Spire (Seal of Ascension), Scholomance (Skeleton Key), Onyxia (D
 
 Guild members with the addon are shown on the world map as dots in their class color with a ring in the color of your guild tabard. Positions are only shared while someone in the guild has a map open that shows you, and never in instances. Members of your own group or raid are already shown by the game, so they are left out. Sharing can be turned off. Right-click a dot to whisper that member or invite them to your group, as with a name in chat. Where dots overlap, the tooltip lists everyone there, and the menu has an entry for each of them.
 
-The button with your guild emblem on the left edge of the map shows or hides guild members. While they are hidden, no positions are requested. Use the mouse wheel over the button to change the dot size, or set it under Options.
+At the entrance of a dungeon or raid, a round symbol shows how many guild members are inside, your own group and members without the addon included. It is red for raids. Its tooltip names the dungeon and everyone in there, and the right-click menu works as on a dot. The map reads this from the guild roster once a minute while it is open. Inside, the addon stays idle.
+
+The button with your guild emblem on the left edge of the map shows or hides guild members. While they are hidden, no positions are requested. Use the mouse wheel over the button to change the dot size.
 
 ## Guild roster tooltip
 
@@ -59,7 +62,7 @@ Every member with CORE BAKERS stores the guild data and passes it on, so nobody 
 - Nothing runs every frame, and no timers run while idle.
 - Completely idle in battlegrounds, arenas, dungeons and raids: nothing is sent or received.
 - Data is only sent when something changes or someone asks for it, in compact messages (96 recipes fit into one), on average at most one per second.
-- `/baker debug` shows the CPU time from the game's addon profiler and the slowest operations. `/baker memory` measures memory on request; it counts all addons and causes a short hitch.
+- `/baker debug` shows the CPU time from the game's addon profiler and the slowest operations.
 
 ## What is shared
 
@@ -68,11 +71,7 @@ Only with your guild, over the hidden addon channel: your crafting professions a
 ## Commands
 
 - `/baker` - open the page in the guild window
-- `/baker professions` / `alts` / `keys` / `options` - open a page directly
-- `/baker map` - share your position on/off
-- `/baker sync` - sync now
 - `/baker debug` - diagnostics, ready to copy
-- `/baker memory` - measure memory (short hitch)
 - `/baker reset` - delete stored data of other members
 
 ## Installation
@@ -100,7 +99,7 @@ Die Suchleiste findet bei den Berufen Rezepte, bei Twinks und Schlüsseln Namen.
 
 Ein Klick auf eine Spaltenüberschrift sortiert danach. Ein zweiter Klick dreht die Reihenfolge um, ein dritter zeigt wieder zuerst, wer online ist. Jede Seite merkt sich ihre Sortierung. Überschriften und Hervorhebungen haben die Farbe eures Gildenwappens.
 
-Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein Rechtsklick auf ein Rezept flüstert seine Hersteller an, wer online ist zuerst, mit fertiger Anfrage und Rezept-Link. Den Text kannst du vor dem Senden ändern. Gesendet wird mit dem Knopf oder mit zweimal Enter: Das erste Enter verlässt das Textfeld. Nicht im Kampf.
+Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein Rechtsklick auf ein Rezept flüstert seine Hersteller an, wer online ist zuerst, mit fertiger Anfrage und Rezept-Link. Ist jemand mit einem anderen Charakter online, geht die Nachricht an diesen. Den Text kannst du vor dem Senden ändern. Gesendet wird mit dem Knopf oder mit zweimal Enter: Das erste Enter verlässt das Textfeld. Nicht im Kampf.
 
 ## Berufe
 
@@ -109,6 +108,7 @@ Ein Rechtsklick auf einen Namen öffnet ein kleines Fenster zum Anflüstern. Ein
 - Die Herstellberufe deiner Gilde (Schmiedekunst, Lederverarbeitung, Schneiderei, Alchemie, Ingenieurskunst, Verzauberkunst) mit Stufe und Anzahl der Rezepte.
 - Schlossknacken der Schurken deiner Gilde, mit Stufe.
 - Ein Klick auf einen Beruf klappt ihn ein oder aus. Er zeigt, wie viele seiner Hersteller online sind.
+- Wer mit einem anderen Charakter online ist, zählt auch als online. Liste und Tooltip nennen diesen Charakter.
 - Abklingzeiten von Transmutationen und Mondstoff: Der Tooltip des Rezepts zeigt für jeden Hersteller, ob es bereit ist oder wie lange es noch dauert ("in 14 h"). "unbekannt" heißt: Der Hersteller hat sein Berufsfenster noch nicht mit CORE BAKERS 1.0.0 oder neuer geöffnet.
 - Deine Rezepte werden gelesen, wenn du dein Berufsfenster öffnest. Neue Rezepte kommen automatisch dazu.
 
@@ -130,7 +130,9 @@ Obere Schwarzfelsspitze (Siegel des Aufstiegs), Scholomance (Skelettschlüssel),
 
 Gildenmitglieder mit dem Addon erscheinen auf der Weltkarte als Punkte in ihrer Klassenfarbe mit einem Ring in der Farbe eures Gildenwappens. Positionen werden nur geteilt, solange jemand aus der Gilde eine Karte offen hat, auf der du zu sehen bist, und nie in Instanzen. Mitglieder deiner Gruppe oder deines Schlachtzugs zeigt das Spiel schon selbst, die fallen weg. Das Teilen lässt sich abschalten. Mit Rechtsklick auf einen Punkt flüsterst du das Mitglied an oder lädst es in deine Gruppe ein, wie bei einem Namen im Chat. Liegen Punkte übereinander, zeigt der Tooltip alle Mitglieder dort, und im Menü hat jedes einen eigenen Eintrag.
 
-Der Knopf mit eurem Gildenwappen am linken Kartenrand blendet die Gildenmitglieder ein oder aus. Solange sie ausgeblendet sind, werden keine Positionen angefragt. Mit dem Mausrad über dem Knopf änderst du die Größe der Punkte, das geht auch unter Optionen.
+Am Eingang eines Dungeons oder Schlachtzugs zeigt ein rundes Symbol, wie viele Gildenmitglieder drin sind, auch die aus deiner Gruppe und die ohne Addon. Bei Schlachtzügen ist es rot. Der Tooltip nennt den Dungeon und alle, die drin sind, und das Rechtsklick-Menü geht wie bei einem Punkt. Das liest die Karte einmal pro Minute aus der Gildenliste, solange sie offen ist. Drinnen ruht das Addon weiterhin.
+
+Der Knopf mit eurem Gildenwappen am linken Kartenrand blendet die Gildenmitglieder ein oder aus. Solange sie ausgeblendet sind, werden keine Positionen angefragt. Mit dem Mausrad über dem Knopf änderst du die Größe der Punkte.
 
 ## Tooltip der Gildenliste
 
@@ -145,7 +147,7 @@ Jedes Mitglied mit CORE BAKERS speichert die Gildendaten und gibt sie weiter, ih
 - Nichts läuft in jedem Frame, im Leerlauf läuft kein Timer.
 - In Schlachtfeldern, Arenen, Dungeons und Schlachtzügen ruht das Addon ganz: Es wird nichts gesendet oder empfangen.
 - Gesendet wird nur, wenn sich etwas ändert oder jemand danach fragt, in kompakten Nachrichten (96 Rezepte passen in eine), im Schnitt höchstens eine pro Sekunde.
-- `/baker debug` zeigt die Rechenzeit aus dem Addon-Profiler des Spiels und die längsten Vorgänge. `/baker speicher` misst den Speicher auf Wunsch; das zählt alle Addons durch und ruckelt kurz.
+- `/baker debug` zeigt die Rechenzeit aus dem Addon-Profiler des Spiels und die längsten Vorgänge.
 
 ## Was geteilt wird
 
@@ -154,11 +156,7 @@ Nur mit deiner Gilde, über den unsichtbaren Addon-Kanal: deine Herstellberufe u
 ## Befehle
 
 - `/baker` - Seite im Gildenfenster öffnen
-- `/baker berufe` / `twinks` / `schlüssel` / `optionen` - eine Seite direkt öffnen
-- `/baker karte` - eigene Position teilen an/aus
-- `/baker sync` - jetzt abgleichen
 - `/baker debug` - Diagnose zum Kopieren
-- `/baker speicher` - Speicher messen (kurzer Ruckler)
 - `/baker reset` - gespeicherte Daten anderer Mitglieder löschen
 
 ## Installation

@@ -47,6 +47,45 @@ for i, e in ipairs(ns.COOLDOWNS) do
     for id in pairs(e.spells) do ns.CD_GROUP[id] = i end
 end
 
+-- Dungeon and raid entrances: map, x and y in 1/1000 of it, area IDs, those of raids negative.
+-- The guild roster shows the name of the area.
+-- Many coordinates are from QuestieDB (GPL-3.0).
+ns.ENTRANCES = {
+    { 1454, 530, 489, 2437 }, -- Ragefire Chasm
+    { 1413, 460, 363, 718 }, -- Wailing Caverns
+    { 1436, 425, 717, 1581 }, -- The Deadmines
+    { 1421, 448, 678, 209 }, -- Shadowfang Keep
+    { 1440, 145, 142, 719 }, -- Blackfathom Deeps
+    { 1453, 524, 700, 717 }, -- The Stockade
+    { 1426, 243, 398, 721 }, -- Gnomeregan
+    { 1413, 427, 901, 491 }, -- Razorfen Kraul
+    { 1420, 826, 338, 796 }, -- Scarlet Monastery
+    { 1413, 490, 939, 722 }, -- Razorfen Downs
+    { 1418, 442, 122, 1337 }, -- Uldaman
+    { 1446, 387, 200, 1176 }, -- Zul'Farrak
+    { 1443, 291, 625, 2100 }, -- Maraudon
+    { 1435, 700, 529, 1477, 1417 }, -- Sunken Temple
+    { 1427, 348, 853, 1584, 17803, 1583, 17804, -2717, -2677 }, -- Blackrock Depths and Spire, Molten Core, Blackwing Lair
+    { 1444, 592, 451, 2557 }, -- Dire Maul
+    { 1423, 265, 104, 2017 }, -- Stratholme
+    { 1422, 697, 734, 2057 }, -- Scholomance
+    { 1458, 723, 116, 16611 }, -- Ruins of Lordaeron
+    { 1455, 276, 478, 16919 }, -- The Hall of Thanes
+    { 1437, 479, 563, 16732 }, -- Excavation Site: Wetlands
+    { 1416, 90, 598, 16544, 16560 }, -- City of Dalaran
+    { 1434, 213, 279, 16550 }, -- The Drowned City
+    { 2548, 375, 380, 16842 }, -- Krol'dok Stronghold
+    { 1445, 754, 139, 16620 }, -- Alcaz Prison
+    { 1447, 385, 330, 16554 }, -- Blackmaw Hold
+    { 1449, 481, 60, 16667 }, -- The Shaper's Terrace
+    { 1445, 523, 761, -2159 }, -- Onyxia's Lair
+    { 1434, 540, 176, -1977 }, -- Zul'Gurub
+    { 1451, 288, 926, -3429, -3428, -16076 }, -- Ruins and Temple of Ahn'Qiraj
+    { 1423, 343, 195, -3456, -16394 }, -- Naxxramas
+    { 2482, 689, 625, -16871 }, -- The Barrow Deeps
+    { 2482, 898, 327, -16597 }, -- Hyjal Summit
+}
+
 -- Crafting professions and Lockpicking by skill line ID
 ns.LOCKPICKING = 633
 ns.PROF_NAME = {
